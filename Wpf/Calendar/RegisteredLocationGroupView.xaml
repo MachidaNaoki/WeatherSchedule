@@ -1,0 +1,94 @@
+<UserControl x:Class="Wpf.Views.RegisteredLocationGroupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:views="clr-namespace:Wpf.Views"
+             xmlns:converters="clr-namespace:Wpf.Converters"
+             xmlns:svgc="http://sharpvectors.codeplex.com/svgc/"
+             mc:Ignorable="d">
+    <UserControl.Resources>
+        <converters:DoubleToGridLengthConverter x:Key="DoubleToGridLengthConverter"/>
+        <converters:WeatherConditionToIconSourceConverter x:Key="WeatherConditionToIconSourceConverter"/>
+    </UserControl.Resources>
+    <Border BorderBrush="Gray" BorderThickness="0,0,0,1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding ColumnHeader.RowHeaderWidthBoundary.Width, Converter={StaticResource DoubleToGridLengthConverter}, Mode=TwoWay}"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" BorderBrush="Gray" BorderThickness="0,0,1,0">
+                <TextBlock Text="{Binding LocationName}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
+            </Border>
+
+            <Border Grid.Row="0" Grid.Column="1" BorderBrush="Gray" BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <svgc:SvgViewbox Grid.Column="0" Width="20" Height="20" Margin="2" Source="{Binding Weathers[0], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                    <svgc:SvgViewbox Grid.Column="1" Width="20" Height="20" Margin="2" Source="{Binding Weathers[1], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                    <svgc:SvgViewbox Grid.Column="2" Width="20" Height="20" Margin="2" Source="{Binding Weathers[2], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                    <svgc:SvgViewbox Grid.Column="3" Width="20" Height="20" Margin="2" Source="{Binding Weathers[3], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                    <svgc:SvgViewbox Grid.Column="4" Width="20" Height="20" Margin="2" Source="{Binding Weathers[4], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                    <svgc:SvgViewbox Grid.Column="5" Width="20" Height="20" Margin="2" Source="{Binding Weathers[5], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                    <svgc:SvgViewbox Grid.Column="6" Width="20" Height="20" Margin="2" Source="{Binding Weathers[6], Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Grid.Column="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" BorderBrush="LightGray" BorderThickness="0,0,1,0"/>
+                <Border Grid.Column="1" BorderBrush="LightGray" BorderThickness="0,0,1,0"/>
+                <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="0,0,1,0"/>
+                <Border Grid.Column="3" BorderBrush="LightGray" BorderThickness="0,0,1,0"/>
+                <Border Grid.Column="4" BorderBrush="LightGray" BorderThickness="0,0,1,0"/>
+                <Border Grid.Column="5" BorderBrush="LightGray" BorderThickness="0,0,1,0"/>
+
+                <ItemsControl Grid.ColumnSpan="7" ItemsSource="{Binding Schedules}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <views:ScheduleView Grid.Column="{Binding StartColumnIndex}" Grid.ColumnSpan="{Binding ColumnSpan}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,13 @@
+root = true
+
+[*.cs]
+# 共用体のswitch文は、defaultを書かずSundewのアナライザーで全ケースを検査する。
+# switch文を使う各プロジェクトにアナライザーを参照する。switch式はDirectory.Build.propsで設定する。
+dotnet_diagnostic.SDU0001.severity = error
+
+# IDE0010(switch文のケース不足)はSundewの共用体の網羅を判定できず、全ケースを書いても出るため無効にする。網羅はSDU0001で検査する。
+dotnet_diagnostic.IDE0010.severity = none
+
+# CS8524はenumの名前の無い値((WeatherCondition)7等)の未処理の警告。名前の無い値は想定外のため、switch式が投げる例外に任せる。
+# `_`の腕を足すとCS8509による名前のある値の網羅チェックまで効かなくなるため、足さずにこの警告を無効にする。
+dotnet_diagnostic.CS8524.severity = none

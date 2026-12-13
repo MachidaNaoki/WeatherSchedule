@@ -1,0 +1,20 @@
+<Window x:Class="Wpf.Views.CalendarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:views="clr-namespace:Wpf.Views"
+        mc:Ignorable="d"
+        Title="WeatherSchedule" Height="600" Width="900" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="予定">
+                <MenuItem Header="予定登録" Command="{Binding ScheduleRegistrationMenuItemClickedCommand}"/>
+                <MenuItem Header="再読み込み" Command="{Binding ReloadMenuItemClickedCommand}"/>
+            </MenuItem>
+            <MenuItem Header="場所管理" Command="{Binding LocationMasterMenuItemClickedCommand}"/>
+            <MenuItem Header="ログアウト" Command="{Binding LogoutMenuItemClickedCommand}"/>
+        </Menu>
+        <views:CalendarBoardView x:Name="CalendarBoard"/>
+    </DockPanel>
+</Window>

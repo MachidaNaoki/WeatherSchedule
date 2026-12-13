@@ -1,0 +1,100 @@
+<UserControl x:Class="Wpf.Views.ScheduleInputView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:converters="clr-namespace:Wpf.Converters"
+             xmlns:svgc="http://sharpvectors.codeplex.com/svgc/"
+             mc:Ignorable="d">
+    <UserControl.Resources>
+        <converters:DateOnlyToDateTimeConverter x:Key="DateOnlyToDateTimeConverter"/>
+        <converters:DateOnlyToShortLabelConverter x:Key="DateOnlyToShortLabelConverter"/>
+        <converters:WeatherConditionToIconSourceConverter x:Key="WeatherConditionToIconSourceConverter"/>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <Style TargetType="DatePickerTextBox">
+            <Setter Property="TextAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <!-- 各セクションのDataContextは code-behind で、それぞれの入力VMに割り当てる -->
+        <StackPanel x:Name="TitleSection">
+            <TextBlock Text="タイトル"/>
+            <TextBox Width="292" HorizontalAlignment="Left" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
+        </StackPanel>
+
+        <StackPanel x:Name="PeriodSection">
+            <CheckBox Content="終日" Margin="0,8,0,0" IsChecked="{Binding IsAllDay}"/>
+
+            <TextBlock Text="開始" Margin="0,8,0,0"/>
+            <StackPanel Orientation="Horizontal">
+                <DatePicker x:Name="StartDatePicker" Width="140" SelectedDate="{Binding StartDate, Converter={StaticResource DateOnlyToDateTimeConverter}}"/>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding TimeVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ComboBox Margin="8,0,0,0" Width="60" IsEditable="False" HorizontalContentAlignment="Right"
+                              ItemsSource="{Binding HourOptions}" SelectedItem="{Binding StartHour}"/>
+                    <TextBlock Text=":" Width="16" TextAlignment="Center" VerticalAlignment="Center" Margin="4,0"/>
+                    <ComboBox Width="60" IsEditable="False" HorizontalContentAlignment="Right"
+                              ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding StartMinute}"/>
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Text="終了" Margin="0,8,0,0"/>
+            <StackPanel Orientation="Horizontal">
+                <DatePicker x:Name="EndDatePicker" Width="140" SelectedDate="{Binding EndDate, Converter={StaticResource DateOnlyToDateTimeConverter}}"/>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding TimeVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ComboBox Margin="8,0,0,0" Width="60" IsEditable="False" HorizontalContentAlignment="Right"
+                              ItemsSource="{Binding HourOptions}" SelectedItem="{Binding EndHour}"/>
+                    <TextBlock Text=":" Width="16" TextAlignment="Center" VerticalAlignment="Center" Margin="4,0"/>
+                    <ComboBox Width="60" IsEditable="False" HorizontalContentAlignment="Right"
+                              ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding EndMinute}"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel x:Name="LocationSection">
+            <TextBlock Text="場所" Margin="0,8,0,0"/>
+            <Grid Width="292" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox Grid.Column="0" IsEditable="True"
+                          ItemsSource="{Binding LocationNames}" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Content="場所追加" Margin="8,0,0,0" Command="{Binding AddLocationButtonClickedCommand}"/>
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="WeatherSection">
+            <TextBlock Text="天気" Margin="0,8,0,0"/>
+            <ScrollViewer x:Name="WeatherScrollViewer" Width="292" HorizontalAlignment="Left" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Weathers}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Vertical" Margin="0,0,8,0" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding Key, Converter={StaticResource DateOnlyToShortLabelConverter}}" HorizontalAlignment="Center"/>
+                                <svgc:SvgViewbox Width="24" Height="24" Margin="2" HorizontalAlignment="Center" Source="{Binding Value, Converter={StaticResource WeatherConditionToIconSourceConverter}}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
+        <StackPanel x:Name="DescriptionSection">
+            <TextBlock Text="説明" Margin="0,8,0,0"/>
+            <TextBox Width="292" Height="60" HorizontalAlignment="Left"
+                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
