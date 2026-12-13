@@ -23,8 +23,9 @@ public class CalendarViewModelTests
         return new ScheduleReadModel(
             new ScheduleId(scheduleId),
             new ScheduleTitle(title),
-            new SchedulePeriod(date, date, new ScheduleTimeRange(null, null)),
-            location is null ? null : new LocationName(location));
+            new SchedulePeriod(new ScheduleStartDate(date), date, new ScheduleTimeRange(null, null)),
+            location is null ? null : new LocationName(location),
+            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
     }
 
     private static IReadOnlyList<ScheduleReadModel> NoSchedules() => Array.Empty<ScheduleReadModel>();
@@ -47,7 +48,7 @@ public class CalendarViewModelTests
                 .Where(names.Contains)
                 .ToDictionary(name => name, _ => new GeoCoordinate(0m, 0m)));
         var weatherMock = new Mock<IWeatherQueryRepository>();
-        weatherMock.Setup(r => r.GetDailyForecastAsync(It.IsAny<IReadOnlySet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+        weatherMock.Setup(r => r.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, WeatherCondition>>());
         return new GetSchedulesGroupedByLocationUseCase(scheduleListMock.Object, coordinatesMock.Object, weatherMock.Object);
     }

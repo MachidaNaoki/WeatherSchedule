@@ -23,27 +23,27 @@ public class GetLocationWeatherUseCaseTests
     private static Mock<ISingleCoordinateWeatherQueryRepository> CreateEmptyWeatherMock()
     {
         var mock = new Mock<ISingleCoordinateWeatherQueryRepository>();
-        mock.Setup(r => r.GetDailyForecastAsync(It.IsAny<GeoCoordinate>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+        mock.Setup(r => r.GetDailyForecastAsync(It.IsAny<GeoCoordinate>(), It.IsAny<IReadOnlySet<DateOnly>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<DateOnly, WeatherCondition>());
         return mock;
     }
 
     [Fact]
-    public async Task 登録済みの場所の場合座標を解決し期間の天気が返る()
+    public async Task 登録済みの場所の場合座標を解決し渡した日付集合の天気が返る()
     {
-        var startDate = new DateOnly(2026, 11, 23);
-        var endDate = new DateOnly(2026, 11, 25);
+        var dates = new HashSet<DateOnly> { new(2026, 11, 23), new(2026, 11, 24), new(2026, 11, 25) };
         var expected = new Dictionary<DateOnly, WeatherCondition>
         {
-            [startDate] = WeatherCondition.Clear,
-            [endDate] = WeatherCondition.Rain,
+            [new DateOnly(2026, 11, 23)] = WeatherCondition.Clear,
+            [new DateOnly(2026, 11, 25)] = WeatherCondition.Rain,
         };
         var weatherMock = new Mock<ISingleCoordinateWeatherQueryRepository>();
-        weatherMock.Setup(r => r.GetDailyForecastAsync(TokyoCoordinate, startDate, endDate, It.IsAny<CancellationToken>()))
+        weatherMock.Setup(r => r.GetDailyForecastAsync(
+                TokyoCoordinate, It.Is<IReadOnlySet<DateOnly>>(d => d.SetEquals(dates)), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
         var useCase = new GetLocationWeatherUseCase(CreateCoordinateMock().Object, weatherMock.Object);
 
-        var result = await useCase.ExecuteAsync(new LocationName("東京"), startDate, endDate);
+        var result = await useCase.ExecuteAsync(new LocationName("東京"), dates);
 
         Assert.Equal(expected, result);
     }
@@ -54,10 +54,10 @@ public class GetLocationWeatherUseCaseTests
         var weatherMock = new Mock<ISingleCoordinateWeatherQueryRepository>();
         var useCase = new GetLocationWeatherUseCase(CreateCoordinateMock().Object, weatherMock.Object);
 
-        var result = await useCase.ExecuteAsync(new LocationName("未登録の場所"), new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 25));
+        var result = await useCase.ExecuteAsync(new LocationName("未登録の場所"), new HashSet<DateOnly> { new(2026, 11, 23) });
 
         Assert.Empty(result);
-        weatherMock.Verify(r => r.GetDailyForecastAsync(It.IsAny<GeoCoordinate>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
+        weatherMock.Verify(r => r.GetDailyForecastAsync(It.IsAny<GeoCoordinate>(), It.IsAny<IReadOnlySet<DateOnly>>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class GetLocationWeatherUseCaseTests
         var useCase = new GetLocationWeatherUseCase(coordinateMock.Object, CreateEmptyWeatherMock().Object);
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        await useCase.ExecuteAsync(new LocationName("東京"), new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 25), cancellationTokenSource.Token);
+        await useCase.ExecuteAsync(new LocationName("東京"), new HashSet<DateOnly> { new(2026, 11, 23) }, cancellationTokenSource.Token);
 
         coordinateMock.Verify(r => r.GetRegisteredCoordinateAsync(It.IsAny<LocationName>(), cancellationTokenSource.Token), Times.Once());
     }
@@ -79,8 +79,8 @@ public class GetLocationWeatherUseCaseTests
         var useCase = new GetLocationWeatherUseCase(CreateCoordinateMock().Object, weatherMock.Object);
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        await useCase.ExecuteAsync(new LocationName("東京"), new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 25), cancellationTokenSource.Token);
+        await useCase.ExecuteAsync(new LocationName("東京"), new HashSet<DateOnly> { new(2026, 11, 23) }, cancellationTokenSource.Token);
 
-        weatherMock.Verify(r => r.GetDailyForecastAsync(It.IsAny<GeoCoordinate>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), cancellationTokenSource.Token), Times.Once());
+        weatherMock.Verify(r => r.GetDailyForecastAsync(It.IsAny<GeoCoordinate>(), It.IsAny<IReadOnlySet<DateOnly>>(), cancellationTokenSource.Token), Times.Once());
     }
 }

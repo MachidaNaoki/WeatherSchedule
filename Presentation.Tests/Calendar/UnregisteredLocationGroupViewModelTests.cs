@@ -14,7 +14,7 @@ public class UnregisteredLocationGroupViewModelTests
 
     private static ScheduleSummary CreateScheduleSummary(string title, DateOnly startDate, DateOnly endDate, string scheduleId)
     {
-        return new ScheduleSummary(new ScheduleTitle(title), new SchedulePeriod(startDate, endDate, new ScheduleTimeRange(null, null)), new ScheduleId(scheduleId));
+        return new ScheduleSummary(new ScheduleTitle(title), new SchedulePeriod(new ScheduleStartDate(startDate), endDate, new ScheduleTimeRange(null, null)), new ScheduleId(scheduleId));
     }
 
     [Fact]

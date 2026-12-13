@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Infrastructure.Migrations;
 
 /// <inheritdoc />
-public partial class _20261208123427_InitialCreate : Migration
+public partial class _20261208145901_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -36,6 +36,7 @@ public partial class _20261208123427_InitialCreate : Migration
                 EndDateTimeOffset = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                 Location = table.Column<string>(type: "TEXT", nullable: true),
                 Description = table.Column<string>(type: "TEXT", nullable: true),
+                ExtendedPropertiesJson = table.Column<string>(type: "TEXT", nullable: true),
                 FetchedAt = table.Column<DateTime>(type: "TEXT", nullable: false)
             },
             constraints: table =>

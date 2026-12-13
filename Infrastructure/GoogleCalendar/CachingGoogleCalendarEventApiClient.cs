@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Google;
 using Google.Apis.Calendar.v3.Data;
 using Microsoft.EntityFrameworkCore;
@@ -138,6 +139,7 @@ public sealed class CachingGoogleCalendarEventApiClient(
         End = new EventDateTime { Date = record.EndDate, DateTimeDateTimeOffset = record.EndDateTimeOffset },
         Location = record.Location,
         Description = record.Description,
+        ExtendedProperties = ToExtendedProperties(record.ExtendedPropertiesJson),
     };
 
     private static GoogleCalendarRawEventCacheRecord ToRecord(Event data, DateTime fetchedAt) => new()
@@ -151,6 +153,7 @@ public sealed class CachingGoogleCalendarEventApiClient(
         EndDateTimeOffset = data.End.DateTimeDateTimeOffset,
         Location = data.Location,
         Description = data.Description,
+        ExtendedPropertiesJson = ToExtendedPropertiesJson(data.ExtendedProperties),
         FetchedAt = fetchedAt,
     };
 
@@ -164,6 +167,14 @@ public sealed class CachingGoogleCalendarEventApiClient(
         record.EndDateTimeOffset = data.End.DateTimeDateTimeOffset;
         record.Location = data.Location;
         record.Description = data.Description;
+        record.ExtendedPropertiesJson = ToExtendedPropertiesJson(data.ExtendedProperties);
         record.FetchedAt = fetchedAt;
     }
+
+    // この層は生のEventをキャッシュするだけで、ExtendedPropertiesに何が入っているか(警告条件等)は知らない。
+    private static Event.ExtendedPropertiesData? ToExtendedProperties(string? json)
+        => json is null ? null : new Event.ExtendedPropertiesData { Private__ = JsonSerializer.Deserialize<Dictionary<string, string>>(json) };
+
+    private static string? ToExtendedPropertiesJson(Event.ExtendedPropertiesData? extendedProperties)
+        => extendedProperties?.Private__ is { Count: > 0 } properties ? JsonSerializer.Serialize(properties) : null;
 }

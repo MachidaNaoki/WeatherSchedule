@@ -14,9 +14,10 @@ public sealed partial class ScheduleViewModel
     public ScheduleViewModel(ScheduleSummary schedule, ColumnHeaderViewModel columnHeaderViewModel, Func<ScheduleId, Task> onEditRequested)
     {
         Title = schedule.Title?.Value ?? "（タイトルなし）";
+        HasWeatherWarning = schedule.HasWeatherWarning;
         ColumnHeader = columnHeaderViewModel;
         scheduleId = schedule.ScheduleId;
-        startDate = schedule.Period.StartDate;
+        startDate = schedule.Period.StartDate.Value;
         endDate = schedule.Period.LastDate;
         this.onEditRequested = onEditRequested;
 
@@ -31,6 +32,8 @@ public sealed partial class ScheduleViewModel
     }
 
     public string Title { get; }
+
+    public bool HasWeatherWarning { get; }
 
     public ColumnHeaderViewModel ColumnHeader { get; }
 

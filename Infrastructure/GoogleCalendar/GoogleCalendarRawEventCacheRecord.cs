@@ -11,5 +11,6 @@ public sealed class GoogleCalendarRawEventCacheRecord
     public DateTimeOffset? EndDateTimeOffset { get; set; }
     public string? Location { get; set; }
     public string? Description { get; set; }
+    public string? ExtendedPropertiesJson { get; set; }
     public DateTime FetchedAt { get; set; }
 }

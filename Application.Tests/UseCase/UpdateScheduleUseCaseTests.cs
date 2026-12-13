@@ -9,20 +9,29 @@ public class UpdateScheduleUseCaseTests
 {
     private static readonly ScheduleIdentity Identity = new(new ScheduleId("event-1"), "etag-1");
 
+    private static readonly SchedulePeriod NewPeriod = new(new ScheduleStartDate(new DateOnly(2026, 11, 22)), new DateOnly(2026, 11, 22), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
+
+    private static readonly WeatherWarningConditions NewWarningConditions = new(new Dictionary<DayOffset, WarningConditionSet>
+    {
+        [new DayOffset(1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Snow }),
+    });
+
     private static Schedule CreateExistingSchedule() => new(
         Identity,
         new ScheduleTitle("会議"),
-        new SchedulePeriod(new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
+        new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
         new LocationName("東京"),
-        new ScheduleDescription("会議の詳細"));
+        new ScheduleDescription("会議の詳細"),
+        new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
 
     private static Task<UpdateScheduleResult> ExecuteAsync(Mock<IScheduleRepository> repositoryMock, LocationName? location = null)
         => new UpdateScheduleUseCase(repositoryMock.Object).ExecuteAsync(
             Identity,
             new ScheduleTitle("別の予定"),
-            new SchedulePeriod(new DateOnly(2026, 11, 22), new DateOnly(2026, 11, 22), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
+            NewPeriod,
             location,
-            new ScheduleDescription("別の予定の詳細"));
+            new ScheduleDescription("別の予定の詳細"),
+            NewWarningConditions);
 
     [Theory]
     [InlineData("大阪")]
@@ -39,7 +48,7 @@ public class UpdateScheduleUseCaseTests
 
         Assert.True(result is UpdateScheduleSucceeded);
         repositoryMock.Verify(
-            r => r.SaveAsync(It.Is<Schedule>(s => s == existingSchedule && s.Title == new ScheduleTitle("別の予定") && s.Location == location && s.Description == new ScheduleDescription("別の予定の詳細"))),
+            r => r.SaveAsync(It.Is<Schedule>(s => s == existingSchedule && s.Title == new ScheduleTitle("別の予定") && s.Period == NewPeriod && s.Location == location && s.Description == new ScheduleDescription("別の予定の詳細") && s.WarningConditions == NewWarningConditions)),
             Times.Once());
     }
 

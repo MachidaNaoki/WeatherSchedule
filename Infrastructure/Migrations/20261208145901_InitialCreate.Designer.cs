@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Infrastructure.Migrations;
 
 [DbContext(typeof(WeatherScheduleDbContext))]
-[Migration("20261208123427_InitialCreate")]
-partial class _20261208123427_InitialCreate
+[Migration("20261208145901_InitialCreate")]
+partial class _20261208145901_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -50,6 +50,9 @@ partial class _20261208123427_InitialCreate
                     .HasColumnType("TEXT");
 
                 b.Property<DateTimeOffset?>("EndDateTimeOffset")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExtendedPropertiesJson")
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime>("FetchedAt")

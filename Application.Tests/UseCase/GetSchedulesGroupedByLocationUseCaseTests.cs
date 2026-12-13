@@ -14,16 +14,32 @@ public class GetSchedulesGroupedByLocationUseCaseTests
         string? location,
         DateOnly? startDate = null,
         TimeOnly? startTime = null,
-        string scheduleId = "event-id")
+        string scheduleId = "event-id",
+        WeatherWarningConditions? warningConditions = null)
     {
         var date = startDate ?? new DateOnly(2026, 11, 23);
         var endTime = startTime?.AddHours(1);
-        var period = new SchedulePeriod(date, date, new ScheduleTimeRange(startTime, endTime));
+        var period = new SchedulePeriod(new ScheduleStartDate(date), date, new ScheduleTimeRange(startTime, endTime));
         return new ScheduleReadModel(
             new ScheduleId(scheduleId),
             new ScheduleTitle(summary),
             period,
-            location is null ? null : new LocationName(location));
+            location is null ? null : new LocationName(location),
+            warningConditions ?? EmptyWarningConditions());
+    }
+
+    private static WeatherWarningConditions EmptyWarningConditions() =>
+        new(new Dictionary<DayOffset, WarningConditionSet>());
+
+    private static HashSet<DateOnly> EnumerateDates(DateOnly startDate, DateOnly endDate)
+    {
+        var dates = new HashSet<DateOnly>();
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            dates.Add(date);
+        }
+
+        return dates;
     }
 
     private static GetSchedulesGroupedByLocationUseCase CreateUseCase(
@@ -56,7 +72,7 @@ public class GetSchedulesGroupedByLocationUseCaseTests
     private static Mock<IWeatherQueryRepository> CreateDefaultWeatherMock()
     {
         var mock = new Mock<IWeatherQueryRepository>();
-        mock.Setup(a => a.GetDailyForecastAsync(It.IsAny<IReadOnlySet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+        mock.Setup(a => a.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, WeatherCondition>>());
         return mock;
     }
@@ -101,7 +117,7 @@ public class GetSchedulesGroupedByLocationUseCaseTests
             [new DateOnly(2026, 11, 23)] = WeatherCondition.Clear,
             [new DateOnly(2026, 11, 24)] = WeatherCondition.Rain,
         };
-        weatherMock.Setup(a => a.GetDailyForecastAsync(It.IsAny<IReadOnlySet<GeoCoordinate>>(), new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 24), It.IsAny<CancellationToken>()))
+        weatherMock.Setup(a => a.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, WeatherCondition>> { [TokyoCoordinate] = expectedWeathers });
         var useCase = CreateUseCase(scheduleListMock, CreateCoordinatesMock(("東京", TokyoCoordinate)), weatherMock);
 
@@ -120,8 +136,31 @@ public class GetSchedulesGroupedByLocationUseCaseTests
 
         await useCase.ExecuteAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23, 0, 0, 0), new DateTime(2026, 11, 30, 0, 0, 0)));
 
+        var expectedDates = EnumerateDates(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 29));
         weatherMock.Verify(
-            a => a.GetDailyForecastAsync(It.Is<IReadOnlySet<GeoCoordinate>>(s => s.Count == 1 && s.Contains(TokyoCoordinate)), new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 29), It.IsAny<CancellationToken>()),
+            a => a.GetDailyForecastAsync(It.Is<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(
+                d => d.Count == 1 && d.ContainsKey(TokyoCoordinate) && d[TokyoCoordinate].SetEquals(expectedDates)), It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    [Fact]
+    public async Task 警告条件の日付がカレンダー表示期間外でもその日付を含めて天気の取得が呼ばれる()
+    {
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(-3)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+        });
+        var scheduleListMock = CreateScheduleListMock(CreateData("会議A", "東京", new DateOnly(2026, 11, 23), new TimeOnly(10, 30), warningConditions: warningConditions));
+        var weatherMock = CreateDefaultWeatherMock();
+        var useCase = CreateUseCase(scheduleListMock, CreateCoordinatesMock(("東京", TokyoCoordinate)), weatherMock);
+
+        await useCase.ExecuteAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25)));
+
+        var expectedDates = EnumerateDates(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 24));
+        expectedDates.Add(new DateOnly(2026, 11, 20));
+        weatherMock.Verify(
+            a => a.GetDailyForecastAsync(It.Is<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(
+                d => d.Count == 1 && d.ContainsKey(TokyoCoordinate) && d[TokyoCoordinate].SetEquals(expectedDates)), It.IsAny<CancellationToken>()),
             Times.Once());
     }
 
@@ -134,7 +173,7 @@ public class GetSchedulesGroupedByLocationUseCaseTests
 
         await useCase.ExecuteAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25)));
 
-        weatherMock.Verify(a => a.GetDailyForecastAsync(It.IsAny<IReadOnlySet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
+        weatherMock.Verify(a => a.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]
@@ -186,7 +225,7 @@ public class GetSchedulesGroupedByLocationUseCaseTests
         await useCase.ExecuteAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25)), cancellationTokenSource.Token);
 
         weatherMock.Verify(
-            a => a.GetDailyForecastAsync(It.IsAny<IReadOnlySet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), cancellationTokenSource.Token),
+            a => a.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), cancellationTokenSource.Token),
             Times.Once());
     }
 }

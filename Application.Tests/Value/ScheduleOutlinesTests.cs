@@ -6,11 +6,16 @@ namespace Application.Tests;
 
 public class ScheduleOutlinesTests
 {
-    private static ScheduleOutline CreateOutline(string scheduleId)
-        => new(
+    private static ScheduleOutline CreateOutline(string scheduleId, WeatherWarningConditions? warningConditions = null, DateOnly? startDate = null)
+    {
+        var date = startDate ?? new DateOnly(2026, 12, 8);
+        var period = new SchedulePeriod(new ScheduleStartDate(date), date, new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
+        return new(
             new ScheduleId(scheduleId),
             new ScheduleTitle("会議"),
-            new SchedulePeriod(new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 8), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))));
+            period,
+            DateWarningConditions.Create(period, warningConditions ?? new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>())));
+    }
 
     [Fact]
     public void 渡した値を保持する()
@@ -31,5 +36,33 @@ public class ScheduleOutlinesTests
         source.Add(CreateOutline("event-2"));
 
         Assert.Single(outlines.Outlines);
+    }
+
+    [Fact]
+    public void WarningDatesは内部の全スケジュールの判定日一覧をまとめたものになる()
+    {
+        var outline1 = CreateOutline(
+            "event-1",
+            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+            {
+                [new DayOffset(0)] = new WarningConditionSet(new[] { WeatherCondition.Rain }),
+            }),
+            new DateOnly(2026, 12, 8));
+        var outline2 = CreateOutline(
+            "event-2",
+            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+            {
+                [new DayOffset(-1)] = new WarningConditionSet(new[] { WeatherCondition.Snow }),
+            }),
+            new DateOnly(2026, 12, 10));
+        var outlines = new ScheduleOutlines(new[] { outline1, outline2 });
+
+        Assert.Equal(
+            new HashSet<WarningJudgmentDate>
+            {
+                new(new DateOnly(2026, 12, 8)),
+                new(new DateOnly(2026, 12, 9)),
+            },
+            outlines.WarningDates);
     }
 }

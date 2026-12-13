@@ -57,4 +57,23 @@ public class ScheduleRetrievalPeriodTests
 
         Assert.Equal(new DateOnly(2026, 11, 23), period.LastDate);
     }
+
+    [Fact]
+    public void Datesは終了時刻が00時00分の場合終了日の前日までになる()
+    {
+        var period = new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23, 0, 0, 0), new DateTime(2026, 11, 30, 0, 0, 0));
+
+        Assert.Equal(
+            new[]
+            {
+                new DateOnly(2026, 11, 23),
+                new DateOnly(2026, 11, 24),
+                new DateOnly(2026, 11, 25),
+                new DateOnly(2026, 11, 26),
+                new DateOnly(2026, 11, 27),
+                new DateOnly(2026, 11, 28),
+                new DateOnly(2026, 11, 29),
+            },
+            period.Dates);
+    }
 }

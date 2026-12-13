@@ -7,11 +7,11 @@ public sealed class GetLocationWeatherUseCase(
     ISingleCoordinateWeatherQueryRepository singleCoordinateWeatherQueryRepository)
 {
     public async Task<IReadOnlyDictionary<DateOnly, WeatherCondition>> ExecuteAsync(
-        LocationName location, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)
+        LocationName location, IReadOnlySet<DateOnly> dates, CancellationToken cancellationToken = default)
         => (await registeredLocationCoordinateQueryRepository.GetRegisteredCoordinateAsync(location, cancellationToken)) switch
         {
             GeoCoordinate coordinate => await singleCoordinateWeatherQueryRepository.GetDailyForecastAsync(
-                coordinate, startDate, endDate, cancellationToken),
+                coordinate, dates, cancellationToken),
             RegisteredLocationCoordinateQueryNotFound => new Dictionary<DateOnly, WeatherCondition>(),
         };
 }

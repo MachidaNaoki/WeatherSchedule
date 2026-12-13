@@ -8,9 +8,9 @@ namespace Presentation;
 public partial class SchedulePeriodInputViewModel : ObservableObject
 {
     private DateOnly startDate;
+    private DateOnly endDate;
     private int startHour;
     private int startMinute;
-    private DateOnly endDate;
     private int endHour;
     private int endMinute;
 
@@ -23,7 +23,7 @@ public partial class SchedulePeriodInputViewModel : ObservableObject
         var startTime = period.TimeRange.StartTime ?? TimeOnly.MinValue;
         var endTime = period.TimeRange.EndTime ?? TimeOnly.MinValue;
 
-        startDate = period.StartDate;
+        startDate = period.StartDate.Value;
         startHour = startTime.Hour;
         startMinute = startTime.Minute;
         endDate = period.EndDate;
@@ -38,7 +38,7 @@ public partial class SchedulePeriodInputViewModel : ObservableObject
     {
         var (start, end) = ScheduleDefaultTimeRangeCalculator.CalculateDefaultRange(now);
         return new SchedulePeriodInputViewModel(new SchedulePeriod(
-            DateOnly.FromDateTime(start),
+            new ScheduleStartDate(DateOnly.FromDateTime(start)),
             DateOnly.FromDateTime(end),
             ScheduleTimeRange.Create(TimeOnly.FromDateTime(start), TimeOnly.FromDateTime(end))));
     }
@@ -90,7 +90,7 @@ public partial class SchedulePeriodInputViewModel : ObservableObject
         var timeRange = IsAllDay
             ? ScheduleTimeRange.CreateAllDay()
             : ScheduleTimeRange.Create(new TimeOnly(startHour, startMinute), new TimeOnly(endHour, endMinute));
-        return SchedulePeriod.Create(startDate, endDate, timeRange);
+        return SchedulePeriod.Create(new ScheduleStartDate(startDate), endDate, timeRange);
     }
 
 

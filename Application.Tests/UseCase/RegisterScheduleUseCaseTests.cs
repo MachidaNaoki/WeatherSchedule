@@ -21,13 +21,17 @@ public class RegisterScheduleUseCaseTests
         repositoryMock.Setup(r => r.AddAsync(It.IsAny<Schedule>())).Returns(Task.CompletedTask);
         var useCase = new RegisterScheduleUseCase(repositoryMock.Object);
         var title = new ScheduleTitle("会議");
-        var period = new SchedulePeriod(new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
+        var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
         var description = new ScheduleDescription("会議の詳細");
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+        });
 
-        await useCase.ExecuteAsync(title, period, location, description);
+        await useCase.ExecuteAsync(title, period, location, description, warningConditions);
 
         repositoryMock.Verify(
-            r => r.AddAsync(It.Is<Schedule>(s => s.Title == title && s.Period == period && s.Location == location && s.Description == description)),
+            r => r.AddAsync(It.Is<Schedule>(s => s.Title == title && s.Period == period && s.Location == location && s.Description == description && s.WarningConditions == warningConditions)),
             Times.Once());
     }
 }

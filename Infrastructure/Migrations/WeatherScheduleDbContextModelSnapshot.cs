@@ -15,7 +15,7 @@ partial class WeatherScheduleDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208123427_InitialCreate";
+    public override string LastMigrationId => "20261208145901_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -52,6 +52,9 @@ partial class WeatherScheduleDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<DateTimeOffset?>("EndDateTimeOffset")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExtendedPropertiesJson")
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime>("FetchedAt")

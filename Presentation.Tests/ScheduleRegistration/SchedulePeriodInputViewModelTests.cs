@@ -22,8 +22,7 @@ public class SchedulePeriodInputViewModelTests
     [Fact]
     public void 期間から生成すると開始終了日時と終日フラグが設定される()
     {
-        var period = new SchedulePeriod(
-            new DateOnly(2026, 11, 23),
+        var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)),
             new DateOnly(2026, 11, 24),
             new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30)));
 
@@ -41,8 +40,7 @@ public class SchedulePeriodInputViewModelTests
     [Fact]
     public void 時刻がnullの期間から生成するとIsAllDayがtrueになる()
     {
-        var period = new SchedulePeriod(
-            new DateOnly(2026, 11, 23),
+        var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)),
             new DateOnly(2026, 11, 24),
             new ScheduleTimeRange(null, null));
 
@@ -84,7 +82,7 @@ public class SchedulePeriodInputViewModelTests
         var result = viewModel.BuildPeriod();
         var period = Assert.IsType<SchedulePeriod>(result.Value);
 
-        Assert.Equal(new DateOnly(2026, 11, 23), period.StartDate);
+        Assert.Equal(new DateOnly(2026, 11, 23), period.StartDate.Value);
         Assert.Equal(new DateOnly(2026, 11, 23), period.EndDate);
         Assert.True(period.TimeRange.IsAllDay);
     }
@@ -97,7 +95,7 @@ public class SchedulePeriodInputViewModelTests
         var result = viewModel.BuildPeriod();
         var period = Assert.IsType<SchedulePeriod>(result.Value);
 
-        Assert.Equal(new DateOnly(2026, 11, 23), period.StartDate);
+        Assert.Equal(new DateOnly(2026, 11, 23), period.StartDate.Value);
         Assert.Equal(new DateOnly(2026, 11, 23), period.EndDate);
         Assert.Equal(new TimeOnly(10, 30), period.TimeRange.StartTime);
         Assert.Equal(new TimeOnly(11, 30), period.TimeRange.EndTime);
@@ -124,10 +122,10 @@ public class SchedulePeriodInputViewModelTests
         Assert.True(viewModel.BuildPeriod() is SchedulePeriodStartAfterEnd);
     }
 
+
     private static SchedulePeriodInputViewModel CreateTimedViewModel()
     {
-        return new SchedulePeriodInputViewModel(new SchedulePeriod(
-            new DateOnly(2026, 11, 23),
+        return new SchedulePeriodInputViewModel(new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)),
             new DateOnly(2026, 11, 23),
             new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))));
     }

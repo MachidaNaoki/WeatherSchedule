@@ -78,8 +78,9 @@ public partial class CalendarViewModel : ObservableObject
         UnregisteredLocationGroups = Array.Empty<UnregisteredLocationGroupViewModel>();
         var start = ColumnHeader.FirstDay.ToDateTime(TimeOnly.MinValue);
         var end = ColumnHeader.FirstDay.AddDays(ColumnHeader.DisplayDayCount).ToDateTime(TimeOnly.MinValue);
+        var period = new ScheduleRetrievalPeriod(start, end);
         await using var scope = getSchedulesUseCaseScopeFactory.Create();
-        var result = await scope.Instance.ExecuteAsync(new ScheduleRetrievalPeriod(start, end), cancellation.Token);
+        var result = await scope.Instance.ExecuteAsync(period, cancellation.Token);
 
         RegisteredLocationGroups = result.RegisteredLocationGroups
             .Select(group => new RegisteredLocationGroupViewModel(group, ColumnHeader, RaiseScheduleEditRequestedAsync))

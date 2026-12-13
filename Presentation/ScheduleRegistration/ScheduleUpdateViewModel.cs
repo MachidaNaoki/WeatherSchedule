@@ -11,7 +11,8 @@ public partial class ScheduleUpdateViewModel(
     ScheduleIdentity identity,
     ScheduleTitleDescriptionInputViewModel titleDescriptionInput,
     SchedulePeriodInputViewModel periodInput,
-    ScheduleLocationInputViewModel locationInput)
+    ScheduleLocationInputViewModel locationInput,
+    WarningConditionTableViewModel warningConditions)
 {
     public event EventHandler? UpdateSucceeded;
 
@@ -38,13 +39,25 @@ public partial class ScheduleUpdateViewModel(
         }
         period = period ?? throw new UnreachableException();
 
+        WeatherWarningConditions? warningConditionsValue = null;
+        switch (warningConditions.BuildWarningConditions())
+        {
+            case WeatherWarningConditions created:
+                warningConditionsValue = created;
+                break;
+            case WarningConditionInputDuplicateOffset:
+                UpdateFailed?.Invoke(this, "警告条件の日付が重複しています。");
+                return;
+        }
+        warningConditionsValue = warningConditionsValue ?? throw new UnreachableException();
+
         var title = titleDescriptionInput.BuildTitle();
         var location = locationInput.BuildLocation();
         var description = titleDescriptionInput.BuildDescription();
         UpdateScheduleResult result;
         await using (var scope = updateUseCaseScopeFactory.Create())
         {
-            result = await scope.Instance.ExecuteAsync(identity, title, period, location, description);
+            result = await scope.Instance.ExecuteAsync(identity, title, period, location, description, warningConditionsValue);
         }
 
         switch (result)
