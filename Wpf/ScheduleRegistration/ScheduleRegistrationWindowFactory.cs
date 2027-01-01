@@ -7,12 +7,12 @@ using Wpf.Views;
 namespace Wpf;
 
 public sealed class ScheduleRegistrationWindowFactory(
-    IScopeFactory<RegisterScheduleUseCase> registerUseCaseScopeFactory,
-    IScopeFactory<UpdateScheduleUseCase> updateUseCaseScopeFactory,
-    IScopeFactory<DeleteScheduleUseCase> deleteUseCaseScopeFactory,
-    IScopeFactory<GetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory,
-    IScopeFactory<GetScheduleUseCase> getScheduleUseCaseScopeFactory,
-    IScopeFactory<GetLocationWeatherUseCase> getLocationWeatherUseCaseScopeFactory,
+    IScopeFactory<IRegisterScheduleUseCase> registerUseCaseScopeFactory,
+    IScopeFactory<IUpdateScheduleUseCase> updateUseCaseScopeFactory,
+    IScopeFactory<IDeleteScheduleUseCase> deleteUseCaseScopeFactory,
+    IScopeFactory<IGetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory,
+    IScopeFactory<IGetScheduleUseCase> getScheduleUseCaseScopeFactory,
+    IScopeFactory<IGetLocationWeatherUseCase> getLocationWeatherUseCaseScopeFactory,
     LocationMasterRegistrationWindowFactory registrationWindowFactory,
     TimeProvider timeProvider)
 {

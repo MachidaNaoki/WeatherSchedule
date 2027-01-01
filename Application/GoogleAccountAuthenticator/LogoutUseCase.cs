@@ -1,6 +1,11 @@
 namespace Application;
 
-public sealed class LogoutUseCase(IGoogleAccountAuthenticator authenticator)
+public interface ILogoutUseCase
+{
+    Task ExecuteAsync();
+}
+
+public sealed class LogoutUseCase(IGoogleAccountAuthenticator authenticator) : ILogoutUseCase
 {
     public async Task ExecuteAsync()
     {

@@ -6,8 +6,8 @@ using Wpf.Views;
 namespace Wpf;
 
 public sealed class LocationMasterRegistrationWindowFactory(
-    IScopeFactory<RegisterLocationMasterUseCase> registerUseCaseScopeFactory,
-    IScopeFactory<UpdateLocationMasterUseCase> updateUseCaseScopeFactory)
+    IScopeFactory<IRegisterLocationMasterUseCase> registerUseCaseScopeFactory,
+    IScopeFactory<IUpdateLocationMasterUseCase> updateUseCaseScopeFactory)
 {
     public LocationMasterRegistrationWindow Create()
     {

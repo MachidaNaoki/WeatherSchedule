@@ -2,7 +2,12 @@ using Domain;
 
 namespace Application;
 
-public sealed class UpdateLocationMasterUseCase(ILocationMasterRepository repository)
+public interface IUpdateLocationMasterUseCase
+{
+    Task<UpdateLocationMasterResult> ExecuteAsync(LocationMasterIdentity identity, GeoCoordinate coordinate);
+}
+
+public sealed class UpdateLocationMasterUseCase(ILocationMasterRepository repository) : IUpdateLocationMasterUseCase
 {
     public async Task<UpdateLocationMasterResult> ExecuteAsync(LocationMasterIdentity identity, GeoCoordinate coordinate)
         => (await repository.LoadAsync(identity)) switch

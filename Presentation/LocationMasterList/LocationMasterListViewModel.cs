@@ -7,8 +7,8 @@ namespace Presentation;
 
 public partial class LocationMasterListViewModel : ObservableObject
 {
-    private readonly IScopeFactory<SearchLocationMastersUseCase> searchUseCaseScopeFactory;
-    private readonly IScopeFactory<DeleteLocationMasterUseCase> deleteUseCaseScopeFactory;
+    private readonly IScopeFactory<ISearchLocationMastersUseCase> searchUseCaseScopeFactory;
+    private readonly IScopeFactory<IDeleteLocationMasterUseCase> deleteUseCaseScopeFactory;
 
     [ObservableProperty]
     private IReadOnlyList<LocationMasterListItem> locationMasters = Array.Empty<LocationMasterListItem>();
@@ -28,16 +28,16 @@ public partial class LocationMasterListViewModel : ObservableObject
     public event EventHandler<string>? ErrorOccurred;
 
     private LocationMasterListViewModel(
-        IScopeFactory<SearchLocationMastersUseCase> searchUseCaseScopeFactory,
-        IScopeFactory<DeleteLocationMasterUseCase> deleteUseCaseScopeFactory)
+        IScopeFactory<ISearchLocationMastersUseCase> searchUseCaseScopeFactory,
+        IScopeFactory<IDeleteLocationMasterUseCase> deleteUseCaseScopeFactory)
     {
         this.searchUseCaseScopeFactory = searchUseCaseScopeFactory;
         this.deleteUseCaseScopeFactory = deleteUseCaseScopeFactory;
     }
 
     public static async Task<LocationMasterListViewModel> CreateAsync(
-        IScopeFactory<SearchLocationMastersUseCase> searchUseCaseScopeFactory,
-        IScopeFactory<DeleteLocationMasterUseCase> deleteUseCaseScopeFactory)
+        IScopeFactory<ISearchLocationMastersUseCase> searchUseCaseScopeFactory,
+        IScopeFactory<IDeleteLocationMasterUseCase> deleteUseCaseScopeFactory)
     {
         var viewModel = new LocationMasterListViewModel(searchUseCaseScopeFactory, deleteUseCaseScopeFactory);
         await viewModel.SearchAndBindAsync(string.Empty);

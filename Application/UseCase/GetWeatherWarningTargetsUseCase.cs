@@ -2,9 +2,14 @@ using Domain;
 
 namespace Application;
 
+public interface IGetWeatherWarningTargetsUseCase
+{
+    Task<GetWeatherWarningTargetsResult> ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default);
+}
+
 public sealed class GetWeatherWarningTargetsUseCase(
     IScheduleWarningSourceQueryRepository scheduleWarningSourceQueryRepository,
-    IRegisteredLocationCoordinatesQueryRepository registeredLocationCoordinatesQueryRepository)
+    IRegisteredLocationCoordinatesQueryRepository registeredLocationCoordinatesQueryRepository) : IGetWeatherWarningTargetsUseCase
 {
     public async Task<GetWeatherWarningTargetsResult> ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default)
     {

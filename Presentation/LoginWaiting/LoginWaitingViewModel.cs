@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Presentation;
 
-public partial class LoginWaitingViewModel(LoginUseCase loginUseCase) : ObservableObject
+public partial class LoginWaitingViewModel(ILoginUseCase loginUseCase) : ObservableObject
 {
     private CancellationTokenSource cancellationTokenSource = new();
 

@@ -2,7 +2,12 @@ using Domain;
 
 namespace Application;
 
-public sealed class DeleteLocationMasterUseCase(ILocationMasterRepository repository)
+public interface IDeleteLocationMasterUseCase
+{
+    Task<DeleteLocationMasterResult> ExecuteAsync(LocationMasterIdentity identity);
+}
+
+public sealed class DeleteLocationMasterUseCase(ILocationMasterRepository repository) : IDeleteLocationMasterUseCase
 {
     public async Task<DeleteLocationMasterResult> ExecuteAsync(LocationMasterIdentity identity)
         => (await repository.LoadAsync(identity)) switch

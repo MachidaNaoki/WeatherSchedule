@@ -4,9 +4,9 @@ namespace Batch;
 
 // 天気警告バッチの流れ。UseCaseを順に呼び、結果に応じて利用者に見せる文を出力する
 public sealed class WeatherWarningBatch(
-    IsLoggedInUseCase isLoggedInUseCase,
-    GetWeatherWarningTargetsUseCase getWeatherWarningTargetsUseCase,
-    NotifyWeatherWarningsUseCase notifyWeatherWarningsUseCase,
+    IIsLoggedInUseCase isLoggedInUseCase,
+    IGetWeatherWarningTargetsUseCase getWeatherWarningTargetsUseCase,
+    INotifyWeatherWarningsUseCase notifyWeatherWarningsUseCase,
     TextWriter output,
     TextWriter error)
 {

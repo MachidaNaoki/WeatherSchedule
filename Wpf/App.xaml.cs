@@ -30,9 +30,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var isLoggedInUseCase = serviceProvider.GetRequiredService<IsLoggedInUseCase>();
+        var isLoggedInUseCase = serviceProvider.GetRequiredService<IIsLoggedInUseCase>();
         if (!await isLoggedInUseCase.ExecuteAsync(CancellationToken.None)
-            && !ShowLoginWaitingWindow(serviceProvider.GetRequiredService<LoginUseCase>()))
+            && !ShowLoginWaitingWindow(serviceProvider.GetRequiredService<ILoginUseCase>()))
         {
             Shutdown();
             return;
@@ -83,7 +83,7 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private static bool ShowLoginWaitingWindow(LoginUseCase loginUseCase)
+    private static bool ShowLoginWaitingWindow(ILoginUseCase loginUseCase)
     {
         MessageBox.Show("アプリの利用にはGoogleアカウントへのログインが必要です。", "確認", MessageBoxButton.OK, MessageBoxImage.Information);
 
@@ -117,21 +117,21 @@ public partial class App : System.Windows.Application
         services.AddTransient<IRegisteredLocationCoordinateQueryRepository>(provider => provider.GetRequiredService<EfCoreRegisteredLocationCoordinatesQueryRepository>());
         services.AddTransient<ISingleCoordinateWeatherQueryRepository>(sp => sp.GetRequiredService<OpenMeteoWeatherAdapter>());
 
-        services.AddTransient<IsLoggedInUseCase>();
-        services.AddTransient<LoginUseCase>();
-        services.AddTransient<LogoutUseCase>();
-        services.AddTransient<SearchLocationMastersUseCase>();
-        services.AddTransient<DeleteLocationMasterUseCase>();
+        services.AddTransient<IIsLoggedInUseCase, IsLoggedInUseCase>();
+        services.AddTransient<ILoginUseCase, LoginUseCase>();
+        services.AddTransient<ILogoutUseCase, LogoutUseCase>();
+        services.AddTransient<ISearchLocationMastersUseCase, SearchLocationMastersUseCase>();
+        services.AddTransient<IDeleteLocationMasterUseCase, DeleteLocationMasterUseCase>();
         services.AddTransient<LocationMasterRegistrationService>();
-        services.AddTransient<RegisterLocationMasterUseCase>();
-        services.AddTransient<UpdateLocationMasterUseCase>();
-        services.AddTransient<GetScheduleLocationsUseCase>();
-        services.AddTransient<RegisterScheduleUseCase>();
-        services.AddTransient<UpdateScheduleUseCase>();
-        services.AddTransient<DeleteScheduleUseCase>();
-        services.AddTransient<GetSchedulesGroupedByLocationUseCase>();
-        services.AddTransient<GetScheduleUseCase>();
-        services.AddTransient<GetLocationWeatherUseCase>();
+        services.AddTransient<IRegisterLocationMasterUseCase, RegisterLocationMasterUseCase>();
+        services.AddTransient<IUpdateLocationMasterUseCase, UpdateLocationMasterUseCase>();
+        services.AddTransient<IGetScheduleLocationsUseCase, GetScheduleLocationsUseCase>();
+        services.AddTransient<IRegisterScheduleUseCase, RegisterScheduleUseCase>();
+        services.AddTransient<IUpdateScheduleUseCase, UpdateScheduleUseCase>();
+        services.AddTransient<IDeleteScheduleUseCase, DeleteScheduleUseCase>();
+        services.AddTransient<IGetSchedulesGroupedByLocationUseCase, GetSchedulesGroupedByLocationUseCase>();
+        services.AddTransient<IGetScheduleUseCase, GetScheduleUseCase>();
+        services.AddTransient<IGetLocationWeatherUseCase, GetLocationWeatherUseCase>();
 
         services.AddTransient<LocationMasterListWindowFactory>();
         services.AddTransient<LocationMasterRegistrationWindowFactory>();

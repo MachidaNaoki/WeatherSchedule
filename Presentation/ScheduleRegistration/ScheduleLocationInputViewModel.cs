@@ -7,7 +7,7 @@ namespace Presentation;
 
 public partial class ScheduleLocationInputViewModel : ObservableObject
 {
-    private readonly IScopeFactory<GetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory;
+    private readonly IScopeFactory<IGetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddLocationButtonClickedCommand))]
@@ -17,7 +17,7 @@ public partial class ScheduleLocationInputViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AddLocationButtonClickedCommand))]
     private IReadOnlyList<string> locationNames = Array.Empty<string>();
 
-    private ScheduleLocationInputViewModel(IScopeFactory<GetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory, LocationName? initialLocation)
+    private ScheduleLocationInputViewModel(IScopeFactory<IGetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory, LocationName? initialLocation)
     {
         this.getLocationsUseCaseScopeFactory = getLocationsUseCaseScopeFactory;
         location = initialLocation?.Value ?? string.Empty;
@@ -28,7 +28,7 @@ public partial class ScheduleLocationInputViewModel : ObservableObject
     public event EventHandler<string>? OpenLocationMasterRegistrationRequested;
 
     public static async Task<ScheduleLocationInputViewModel> CreateAsync(
-        IScopeFactory<GetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory,
+        IScopeFactory<IGetScheduleLocationsUseCase> getLocationsUseCaseScopeFactory,
         LocationName? initialLocation = null)
     {
         var viewModel = new ScheduleLocationInputViewModel(getLocationsUseCaseScopeFactory, initialLocation);

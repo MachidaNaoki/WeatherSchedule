@@ -5,8 +5,8 @@ using Wpf.Views;
 namespace Wpf;
 
 public sealed class LocationMasterListWindowFactory(
-    IScopeFactory<SearchLocationMastersUseCase> searchUseCaseScopeFactory,
-    IScopeFactory<DeleteLocationMasterUseCase> deleteUseCaseScopeFactory,
+    IScopeFactory<ISearchLocationMastersUseCase> searchUseCaseScopeFactory,
+    IScopeFactory<IDeleteLocationMasterUseCase> deleteUseCaseScopeFactory,
     LocationMasterRegistrationWindowFactory registrationWindowFactory)
 {
     public async Task<LocationMasterListWindow> CreateAsync()

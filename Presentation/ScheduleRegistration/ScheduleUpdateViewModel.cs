@@ -6,8 +6,8 @@ using Domain;
 namespace Presentation;
 
 public partial class ScheduleUpdateViewModel(
-    IScopeFactory<UpdateScheduleUseCase> updateUseCaseScopeFactory,
-    IScopeFactory<DeleteScheduleUseCase> deleteUseCaseScopeFactory,
+    IScopeFactory<IUpdateScheduleUseCase> updateUseCaseScopeFactory,
+    IScopeFactory<IDeleteScheduleUseCase> deleteUseCaseScopeFactory,
     ScheduleIdentity identity,
     ScheduleTitleDescriptionInputViewModel titleDescriptionInput,
     SchedulePeriodInputViewModel periodInput,

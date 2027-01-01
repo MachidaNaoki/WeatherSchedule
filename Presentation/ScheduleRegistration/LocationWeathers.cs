@@ -5,7 +5,7 @@ using Domain;
 
 namespace Presentation;
 
-public sealed class LocationWeathers(IScopeFactory<GetLocationWeatherUseCase> getLocationWeatherUseCaseScopeFactory) :IReadOnlyDictionary<DateOnly, WeatherCondition>, INotifyPropertyChanged
+public sealed class LocationWeathers(IScopeFactory<IGetLocationWeatherUseCase> getLocationWeatherUseCaseScopeFactory) :IReadOnlyDictionary<DateOnly, WeatherCondition>, INotifyPropertyChanged
 {
     private IReadOnlyDictionary<DateOnly, WeatherCondition> weathersByDate = new Dictionary<DateOnly, WeatherCondition>();
 

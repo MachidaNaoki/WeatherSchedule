@@ -62,9 +62,9 @@ public static class BatchRunner
 
         using var notificationRegistration = new WindowsAppNotificationRegistration();
         var batch = new WeatherWarningBatch(
-            scope.ServiceProvider.GetRequiredService<IsLoggedInUseCase>(),
-            scope.ServiceProvider.GetRequiredService<GetWeatherWarningTargetsUseCase>(),
-            scope.ServiceProvider.GetRequiredService<NotifyWeatherWarningsUseCase>(),
+            scope.ServiceProvider.GetRequiredService<IIsLoggedInUseCase>(),
+            scope.ServiceProvider.GetRequiredService<IGetWeatherWarningTargetsUseCase>(),
+            scope.ServiceProvider.GetRequiredService<INotifyWeatherWarningsUseCase>(),
             Console.Out,
             Console.Error);
         return await batch.ExecuteAsync(period);
@@ -80,9 +80,9 @@ public static class BatchRunner
         services.AddTransient<IGoogleCalendarRawEventListApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
         services.AddTransient<IScheduleWarningSourceQueryRepository, GoogleCalendarScheduleWarningSourceAdapter>();
         services.AddTransient<IWeatherWarningNotifier, WindowsAppNotificationWeatherWarningNotifier>();
-        services.AddTransient<IsLoggedInUseCase>();
-        services.AddTransient<GetWeatherWarningTargetsUseCase>();
-        services.AddTransient<NotifyWeatherWarningsUseCase>();
+        services.AddTransient<IIsLoggedInUseCase, IsLoggedInUseCase>();
+        services.AddTransient<IGetWeatherWarningTargetsUseCase, GetWeatherWarningTargetsUseCase>();
+        services.AddTransient<INotifyWeatherWarningsUseCase, NotifyWeatherWarningsUseCase>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }

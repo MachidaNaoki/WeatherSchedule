@@ -7,8 +7,8 @@ namespace Presentation;
 
 public partial class CalendarViewModel : ObservableObject
 {
-    private readonly IScopeFactory<GetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory;
-    private readonly IScopeFactory<LogoutUseCase> logoutUseCaseScopeFactory;
+    private readonly IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory;
+    private readonly IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory;
     private CancellationTokenSource? scheduleRefreshCancellation;
 
     public ColumnHeaderViewModel ColumnHeader { get; }
@@ -29,7 +29,7 @@ public partial class CalendarViewModel : ObservableObject
 
     public event EventHandler? LogoutConfirmationRequested;
 
-    private CalendarViewModel(IScopeFactory<GetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory, IScopeFactory<LogoutUseCase> logoutUseCaseScopeFactory, ColumnHeaderViewModel columnHeader)
+    private CalendarViewModel(IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory, IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory, ColumnHeaderViewModel columnHeader)
     {
         this.getSchedulesUseCaseScopeFactory = getSchedulesUseCaseScopeFactory;
         this.logoutUseCaseScopeFactory = logoutUseCaseScopeFactory;
@@ -44,8 +44,8 @@ public partial class CalendarViewModel : ObservableObject
     }
 
     public static async Task<CalendarViewModel> CreateAsync(
-        IScopeFactory<GetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory,
-        IScopeFactory<LogoutUseCase> logoutUseCaseScopeFactory,
+        IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory,
+        IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory,
         ColumnHeaderViewModel columnHeader)
     {
         var viewModel = new CalendarViewModel(getSchedulesUseCaseScopeFactory, logoutUseCaseScopeFactory, columnHeader);
