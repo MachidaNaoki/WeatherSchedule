@@ -6,7 +6,7 @@ using Domain;
 namespace Presentation;
 
 public partial class LocationMasterRegistrationViewModel(
-    IScopeFactory<RegisterLocationMasterUseCase> registerUseCaseScopeFactory,
+    IScopeFactory<IRegisterLocationMasterUseCase> registerUseCaseScopeFactory,
     EditableLocationViewModel locationViewModel,
     GeoCoordinateInputViewModel coordinateViewModel)
 {

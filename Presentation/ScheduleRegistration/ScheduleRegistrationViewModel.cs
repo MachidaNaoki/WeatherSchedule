@@ -6,7 +6,7 @@ using Domain;
 namespace Presentation;
 
 public partial class ScheduleRegistrationViewModel(
-    IScopeFactory<RegisterScheduleUseCase> registerUseCaseScopeFactory,
+    IScopeFactory<IRegisterScheduleUseCase> registerUseCaseScopeFactory,
     ScheduleTitleDescriptionInputViewModel titleDescriptionInput,
     SchedulePeriodInputViewModel periodInput,
     ScheduleLocationInputViewModel locationInput,

@@ -2,7 +2,12 @@ using Domain;
 
 namespace Application;
 
-public sealed class UpdateScheduleUseCase(IScheduleRepository repository)
+public interface IUpdateScheduleUseCase
+{
+    Task<UpdateScheduleResult> ExecuteAsync(ScheduleIdentity identity, ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions);
+}
+
+public sealed class UpdateScheduleUseCase(IScheduleRepository repository) : IUpdateScheduleUseCase
 {
     public async Task<UpdateScheduleResult> ExecuteAsync(ScheduleIdentity identity, ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions)
         => (await repository.LoadAsync(identity)) switch

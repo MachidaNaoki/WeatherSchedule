@@ -2,9 +2,14 @@ using Domain;
 
 namespace Application;
 
+public interface INotifyWeatherWarningsUseCase
+{
+    Task<NotifyWeatherWarningsResult> ExecuteAsync(WeatherWarningTargets targets, CancellationToken cancellationToken = default);
+}
+
 public sealed class NotifyWeatherWarningsUseCase(
     IWeatherQueryRepository weatherQueryRepository,
-    IWeatherWarningNotifier notifier)
+    IWeatherWarningNotifier notifier) : INotifyWeatherWarningsUseCase
 {
     public async Task<NotifyWeatherWarningsResult> ExecuteAsync(WeatherWarningTargets targets, CancellationToken cancellationToken = default)
     {

@@ -4,9 +4,9 @@ namespace Batch;
 
 // 天気警告バッチの流れ。UseCaseを順に呼び、結果に応じて利用者に見せる文を出力する
 public sealed class WeatherWarningBatch(
-    IsLoggedInUseCase isLoggedInUseCase,
-    GetWeatherWarningTargetsUseCase getWeatherWarningTargetsUseCase,
-    NotifyWeatherWarningsUseCase notifyWeatherWarningsUseCase,
+    ICheckLoginStatusUseCase checkLoginStatusUseCase,
+    IGetWeatherWarningTargetsUseCase getWeatherWarningTargetsUseCase,
+    INotifyWeatherWarningsUseCase notifyWeatherWarningsUseCase,
     TextWriter output,
     TextWriter error)
 {
@@ -15,10 +15,14 @@ public sealed class WeatherWarningBatch(
         output.WriteLine(BatchOutputFormatter.FormatPeriod(period));
         output.WriteLine("ログインを確認しています...");
         // 未ログインのままカレンダーを取得すると、認証のためにブラウザが開いて待ち続けるため、先に確かめる
-        if (!await isLoggedInUseCase.ExecuteAsync(CancellationToken.None))
+        var loginStatus = await checkLoginStatusUseCase.ExecuteAsync(CancellationToken.None);
+        switch (loginStatus)
         {
-            error.WriteLine("ログインしていません。WeatherScheduleを起動してログインしてください");
-            return new WeatherWarningBatchNotLoggedIn();
+            case LoggedIn:
+                break;
+            case NotLoggedIn:
+                error.WriteLine("ログインしていません。WeatherScheduleを起動してログインしてください");
+                return new WeatherWarningBatchNotLoggedIn();
         }
 
         output.WriteLine("予定を取得しています...");

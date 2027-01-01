@@ -36,12 +36,12 @@ public sealed class GoogleAccountAuthenticator(HttpClient httpClient, string cre
         }
     }
 
-    public async Task<bool> IsLoggedInAsync(CancellationToken cancellationToken)
+    public async Task<LoginStatus> GetLoginStatusAsync(CancellationToken cancellationToken)
     {
         var token = await dataStore.GetAsync<TokenResponse>(UserId);
         if (token is null)
         {
-            return false;
+            return new NotLoggedIn();
         }
 
         using var stream = new FileStream(credentialsPath, FileMode.Open, FileAccess.Read);
@@ -59,11 +59,11 @@ public sealed class GoogleAccountAuthenticator(HttpClient httpClient, string cre
         try
         {
             await flow.RefreshTokenAsync(UserId, token.RefreshToken, cancellationToken);
-            return true;
+            return new LoggedIn();
         }
         catch (TokenResponseException ex) when (ex.Error?.Error == "invalid_grant")
         {
-            return false;
+            return new NotLoggedIn();
         }
     }
 

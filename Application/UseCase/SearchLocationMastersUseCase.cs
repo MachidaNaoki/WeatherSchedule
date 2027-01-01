@@ -1,6 +1,11 @@
 namespace Application;
 
-public sealed class SearchLocationMastersUseCase(ILocationMasterQueryRepository queryRepository)
+public interface ISearchLocationMastersUseCase
+{
+    Task<IReadOnlyList<LocationMasterDto>> ExecuteAsync(string keyword);
+}
+
+public sealed class SearchLocationMastersUseCase(ILocationMasterQueryRepository queryRepository) : ISearchLocationMastersUseCase
 {
     public Task<IReadOnlyList<LocationMasterDto>> ExecuteAsync(string keyword)
     {

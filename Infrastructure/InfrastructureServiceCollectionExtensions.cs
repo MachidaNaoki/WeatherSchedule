@@ -3,6 +3,7 @@ using Application;
 using Google.Apis.Util.Store;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Infrastructure;
 
@@ -15,8 +16,10 @@ public static class InfrastructureServiceCollectionExtensions
 
     // 画面(Wpf)とバッチの両方のコンテナが使うものだけを登録する。片方しか使わないものは、それぞれのコンポジションルートで登録する
     // どのUseCaseを使うかは使う側が決めるため、UseCaseはここでは登録しない
-    public static IServiceCollection AddSharedInfrastructure(this IServiceCollection services)
+    public static IServiceCollection AddSharedInfrastructure(this IServiceCollection services, ILoggerFactory loggerFactory)
     {
+        services.AddSingleton(loggerFactory);
+        services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
         services.AddSingleton(TimeProvider.System);
 
         // Repository等が受け取るScopedのDbContextと、EfCoreDataStoreが受け取るIDbContextFactoryの両方が登録される

@@ -2,10 +2,15 @@ using Domain;
 
 namespace Application;
 
+public interface IGetSchedulesGroupedByLocationUseCase
+{
+    Task<GroupedSchedules> ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default);
+}
+
 public sealed class GetSchedulesGroupedByLocationUseCase(
     IScheduleListQueryRepository scheduleListQueryRepository,
     IRegisteredLocationCoordinatesQueryRepository registeredLocationCoordinatesQueryRepository,
-    IWeatherQueryRepository weatherQueryRepository)
+    IWeatherQueryRepository weatherQueryRepository) : IGetSchedulesGroupedByLocationUseCase
 {
     public async Task<GroupedSchedules> ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default)
     {

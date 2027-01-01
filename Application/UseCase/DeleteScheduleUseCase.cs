@@ -2,7 +2,12 @@ using Domain;
 
 namespace Application;
 
-public sealed class DeleteScheduleUseCase(IScheduleRepository repository)
+public interface IDeleteScheduleUseCase
+{
+    Task<DeleteScheduleResult> ExecuteAsync(ScheduleIdentity identity);
+}
+
+public sealed class DeleteScheduleUseCase(IScheduleRepository repository) : IDeleteScheduleUseCase
 {
     public async Task<DeleteScheduleResult> ExecuteAsync(ScheduleIdentity identity)
         => (await repository.LoadAsync(identity)) switch

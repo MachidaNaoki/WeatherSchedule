@@ -2,7 +2,12 @@ using Domain;
 
 namespace Application;
 
-public sealed class RegisterScheduleUseCase(IScheduleRepository repository)
+public interface IRegisterScheduleUseCase
+{
+    Task ExecuteAsync(ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions);
+}
+
+public sealed class RegisterScheduleUseCase(IScheduleRepository repository) : IRegisterScheduleUseCase
 {
     public Task ExecuteAsync(ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions)
     {

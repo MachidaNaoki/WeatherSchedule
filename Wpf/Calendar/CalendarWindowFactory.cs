@@ -6,8 +6,8 @@ using Wpf.Views;
 namespace Wpf;
 
 public sealed class CalendarWindowFactory(
-    IScopeFactory<GetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory,
-    IScopeFactory<LogoutUseCase> logoutUseCaseScopeFactory,
+    IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory,
+    IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory,
     LocationMasterListWindowFactory locationMasterListWindowFactory,
     ScheduleRegistrationWindowFactory scheduleRegistrationWindowFactory,
     TimeProvider timeProvider)
