@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Util.Store;
 using Infrastructure;
@@ -185,9 +186,9 @@ public class GoogleCalendarEventApiClientTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateAsyncを呼ぶとEventの更新がCalendarAPIに送信される()
+    public async Task UpdateAsyncを呼ぶとEventの更新がCalendarAPIにPATCHで送信される()
     {
-        server.Given(Request.Create().WithPath("/calendar/v3/calendars/primary/events/event-1").UsingPut()
+        server.Given(Request.Create().WithPath("/calendar/v3/calendars/primary/events/event-1").UsingPatch()
                 .WithBody(body => body != null && body.Contains("別の予定")))
             .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
             {
@@ -211,6 +212,92 @@ public class GoogleCalendarEventApiClientTests : IDisposable
             "event-1");
 
         Assert.Equal("etag-2", result.ETag);
+    }
+
+    [Fact]
+    public async Task UpdateAsyncを呼ぶとETagがIfMatchヘッダーとして送信される()
+    {
+        SetupUpdateResponse();
+        IGoogleCalendarRawEventWriteApi api = CreateApi();
+
+        await api.UpdateAsync(
+            new Google.Apis.Calendar.v3.Data.Event
+            {
+                ETag = "\"etag-1\"",
+                Start = new Google.Apis.Calendar.v3.Data.EventDateTime { Date = "2026-11-23" },
+                End = new Google.Apis.Calendar.v3.Data.EventDateTime { Date = "2026-11-24" },
+            },
+            "event-1");
+
+        var logEntry = Assert.Single(server.LogEntries);
+        Assert.NotNull(logEntry.RequestMessage);
+        Assert.Equal("\"etag-1\"", logEntry.RequestMessage.Headers!["If-Match"].Single());
+    }
+
+    // PATCHではstartとendの中身も既存の値と合成されるため、使わない側をnullで消さないと、終日と時刻ありを切り替えたときに両方が残る。
+    [Fact]
+    public async Task UpdateAsyncに終日のEventを渡すと開始と終了のdateTimeがnullで送信される()
+    {
+        SetupUpdateResponse();
+        IGoogleCalendarRawEventWriteApi api = CreateApi();
+
+        await api.UpdateAsync(
+            new Google.Apis.Calendar.v3.Data.Event
+            {
+                Start = new Google.Apis.Calendar.v3.Data.EventDateTime { Date = "2026-11-23" },
+                End = new Google.Apis.Calendar.v3.Data.EventDateTime { Date = "2026-11-24" },
+            },
+            "event-1");
+
+        using var body = ParseSentBody();
+        var start = body.RootElement.GetProperty("start");
+        var end = body.RootElement.GetProperty("end");
+        Assert.Equal("2026-11-23", start.GetProperty("date").GetString());
+        Assert.Equal("2026-11-24", end.GetProperty("date").GetString());
+        AssertSentAsNull(start, "dateTime");
+        AssertSentAsNull(end, "dateTime");
+    }
+
+    [Fact]
+    public async Task UpdateAsyncに時刻ありのEventを渡すと開始と終了のdateがnullで送信される()
+    {
+        SetupUpdateResponse();
+        IGoogleCalendarRawEventWriteApi api = CreateApi();
+
+        await api.UpdateAsync(
+            new Google.Apis.Calendar.v3.Data.Event
+            {
+                Start = new Google.Apis.Calendar.v3.Data.EventDateTime { DateTimeDateTimeOffset = new DateTimeOffset(2026, 11, 23, 10, 30, 0, TimeSpan.FromHours(9)) },
+                End = new Google.Apis.Calendar.v3.Data.EventDateTime { DateTimeDateTimeOffset = new DateTimeOffset(2026, 11, 23, 11, 30, 0, TimeSpan.FromHours(9)) },
+            },
+            "event-1");
+
+        using var body = ParseSentBody();
+        var start = body.RootElement.GetProperty("start");
+        var end = body.RootElement.GetProperty("end");
+        Assert.StartsWith("2026-11-23T10:30:00", start.GetProperty("dateTime").GetString());
+        Assert.StartsWith("2026-11-23T11:30:00", end.GetProperty("dateTime").GetString());
+        AssertSentAsNull(start, "date");
+        AssertSentAsNull(end, "date");
+    }
+
+    // 送信内容だけを確かめるテスト用。メソッドの確認は別のテストで行うため、ここでは限定しない。
+    private void SetupUpdateResponse()
+        => server.Given(Request.Create().WithPath("/calendar/v3/calendars/primary/events/event-1"))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { kind = "calendar#event", id = "event-1", etag = "etag-2" }));
+
+    private JsonDocument ParseSentBody()
+    {
+        var logEntry = Assert.Single(server.LogEntries);
+        Assert.NotNull(logEntry.RequestMessage);
+        Assert.NotNull(logEntry.RequestMessage.Body);
+        return JsonDocument.Parse(logEntry.RequestMessage.Body);
+    }
+
+    private static void AssertSentAsNull(JsonElement parent, string propertyName)
+    {
+        Assert.True(parent.TryGetProperty(propertyName, out var value), $"{propertyName}が送信されていません。");
+        Assert.Equal(JsonValueKind.Null, value.ValueKind);
     }
 
     [Fact]

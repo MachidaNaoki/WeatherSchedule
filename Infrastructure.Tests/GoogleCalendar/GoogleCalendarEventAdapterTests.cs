@@ -302,13 +302,35 @@ public class GoogleCalendarEventAdapterTests
             new ScheduleDescription(description),
             warningConditions);
 
-    private static Schedule CreateExistingSchedule(WeatherWarningConditions? warningConditions = null) => new(
+    private static async Task<Schedule> LoadAndUpdateAsync(
+        GoogleCalendarEventAdapter adapter, Mock<IGoogleCalendarRawEventGetApi> getApiMock,
+        string? storedWarningConditionsJson, WeatherWarningConditions? warningConditions)
+    {
+        var storedEvent = CreateTimedEvent("event-1", "etag-1", "会議");
+        storedEvent.ExtendedProperties = storedWarningConditionsJson is null
+            ? null
+            : new Event.ExtendedPropertiesData
+            {
+                Private__ = new Dictionary<string, string> { ["weatherWarningConditions"] = storedWarningConditionsJson },
+            };
+        getApiMock.Setup(a => a.GetAsync("event-1")).ReturnsAsync(storedEvent);
+
+        var schedule = (await adapter.LoadAsync(new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"))) switch
+        {
+            Schedule value => value,
+            ScheduleLoadChangedByOthers => throw new Xunit.Sdk.XunitException("Expected Schedule result."),
+        };
+        schedule.Update(new ScheduleTitle("別の予定"), schedule.Period, schedule.Location, schedule.Description, warningConditions);
+        return schedule;
+    }
+
+    private static Schedule CreateExistingSchedule() => new(
         new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"),
         new ScheduleTitle("別の予定"),
         new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
         null,
         new ScheduleDescription(""),
-        warningConditions);
+        null);
 
     [Fact]
     public async Task AddAsyncを呼ぶと件名と場所と説明がEventに変換されてWriteApiに渡される()
@@ -382,10 +404,11 @@ public class GoogleCalendarEventAdapterTests
     [Fact]
     public async Task SaveAsyncで削除されていないScheduleを渡すとETagが設定されたEventがidと共にWriteApiに渡され成功する()
     {
-        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+        var adapter = CreateAdapter(out _, out var getApiMock, out var writeApiMock);
         writeApiMock.Setup(a => a.UpdateAsync(It.IsAny<Event>(), "event-1")).ReturnsAsync(CreateTimedEvent("event-1", "etag-2", "別の予定"));
+        var schedule = await LoadAndUpdateAsync(adapter, getApiMock, storedWarningConditionsJson: null, warningConditions: null);
 
-        var result = await adapter.SaveAsync(CreateExistingSchedule());
+        var result = await adapter.SaveAsync(schedule);
 
         Assert.True(result is ScheduleSaveSucceeded);
         writeApiMock.Verify(a => a.UpdateAsync(It.Is<Event>(e => e.Summary == "別の予定" && e.ETag == "etag-1"), "event-1"), Times.Once());
@@ -395,16 +418,59 @@ public class GoogleCalendarEventAdapterTests
     [Fact]
     public async Task SaveAsyncでの更新で警告条件がある場合ExtendedPropertiesにJSON文字列が設定されてWriteApiに渡される()
     {
-        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+        var adapter = CreateAdapter(out _, out var getApiMock, out var writeApiMock);
         writeApiMock.Setup(a => a.UpdateAsync(It.IsAny<Event>(), "event-1")).ReturnsAsync(CreateTimedEvent("event-1", "etag-2", "別の予定"));
         var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
         {
             [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
         });
+        var schedule = await LoadAndUpdateAsync(adapter, getApiMock, storedWarningConditionsJson: null, warningConditions);
 
-        await adapter.SaveAsync(CreateExistingSchedule(warningConditions));
+        await adapter.SaveAsync(schedule);
 
         writeApiMock.Verify(a => a.UpdateAsync(It.Is<Event>(e => e.ExtendedProperties!.Private__!["weatherWarningConditions"] == "{\"-1\":[\"rain\"]}"), "event-1"), Times.Once());
+    }
+
+    [Fact]
+    public async Task SaveAsyncでの更新で保存済みの警告条件を外した場合警告条件のキーだけがnullのExtendedPropertiesがWriteApiに渡される()
+    {
+        var adapter = CreateAdapter(out _, out var getApiMock, out var writeApiMock);
+        Event? sentEvent = null;
+        writeApiMock.Setup(a => a.UpdateAsync(It.IsAny<Event>(), "event-1"))
+            .Callback<Event, string>((calendarEvent, _) => sentEvent = calendarEvent)
+            .ReturnsAsync(CreateTimedEvent("event-1", "etag-2", "別の予定"));
+        var schedule = await LoadAndUpdateAsync(adapter, getApiMock, storedWarningConditionsJson: "{\"1\":[\"snow\"]}", warningConditions: null);
+
+        await adapter.SaveAsync(schedule);
+
+        Assert.NotNull(sentEvent);
+        Assert.NotNull(sentEvent.ExtendedProperties);
+        var property = Assert.Single(sentEvent.ExtendedProperties.Private__);
+        Assert.Equal("weatherWarningConditions", property.Key);
+        Assert.Null(property.Value);
+    }
+
+    // 元々無いキーをnullで送ると、Google Calendarが400(Required)で拒否する。
+    [Fact]
+    public async Task SaveAsyncでの更新で警告条件が保存済みにも更新後にも無い場合ExtendedPropertiesを設定せずにWriteApiに渡される()
+    {
+        var adapter = CreateAdapter(out _, out var getApiMock, out var writeApiMock);
+        writeApiMock.Setup(a => a.UpdateAsync(It.IsAny<Event>(), "event-1")).ReturnsAsync(CreateTimedEvent("event-1", "etag-2", "別の予定"));
+        var schedule = await LoadAndUpdateAsync(adapter, getApiMock, storedWarningConditionsJson: null, warningConditions: null);
+
+        await adapter.SaveAsync(schedule);
+
+        writeApiMock.Verify(a => a.UpdateAsync(It.Is<Event>(e => e.ExtendedProperties == null), "event-1"), Times.Once());
+    }
+
+    [Fact]
+    public async Task SaveAsyncでLoadAsyncしていないScheduleを更新しようとするとInvalidOperationExceptionがスローされ更新は送られない()
+    {
+        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.SaveAsync(CreateExistingSchedule()));
+
+        writeApiMock.Verify(a => a.UpdateAsync(It.IsAny<Event>(), It.IsAny<string>()), Times.Never());
     }
 
     [Theory]
@@ -412,10 +478,11 @@ public class GoogleCalendarEventAdapterTests
     [InlineData(HttpStatusCode.PreconditionFailed)]
     public async Task SaveAsyncでの更新でCalendarAPIが404か412に対応するGoogleApiExceptionをスローした場合ChangedByOthersで失敗する(HttpStatusCode statusCode)
     {
-        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+        var adapter = CreateAdapter(out _, out var getApiMock, out var writeApiMock);
         writeApiMock.Setup(a => a.UpdateAsync(It.IsAny<Event>(), "event-1")).ThrowsAsync(CreateApiException(statusCode));
+        var schedule = await LoadAndUpdateAsync(adapter, getApiMock, storedWarningConditionsJson: null, warningConditions: null);
 
-        var result = await adapter.SaveAsync(CreateExistingSchedule());
+        var result = await adapter.SaveAsync(schedule);
 
         Assert.True(result is ScheduleSaveChangedByOthers);
     }
