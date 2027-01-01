@@ -14,8 +14,17 @@ public sealed class GoogleCalendarEventApiClient(GoogleAuthenticatedSession sess
         request.TimeMinDateTimeOffset = new DateTimeOffset(start);
         request.TimeMaxDateTimeOffset = new DateTimeOffset(end);
         request.SingleEvents = true;
-        var response = await request.ExecuteAsync(cancellationToken);
-        return response.Items?.ToList() ?? new List<Event>();
+
+        // 1回の応答で返る件数には上限があるため、続きのページが無くなるまで取得する
+        var items = new List<Event>();
+        do
+        {
+            var response = await request.ExecuteAsync(cancellationToken);
+            items.AddRange(response.Items ?? []);
+            request.PageToken = response.NextPageToken;
+        } while (!string.IsNullOrEmpty(request.PageToken));
+
+        return items;
     }
 
     public async Task<Event> GetAsync(string id)

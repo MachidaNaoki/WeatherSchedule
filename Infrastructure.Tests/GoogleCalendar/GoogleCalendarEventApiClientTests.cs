@@ -3,6 +3,7 @@ using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Util.Store;
 using Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using WireMock.Matchers;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
@@ -104,6 +105,37 @@ public class GoogleCalendarEventApiClientTests : IDisposable
         var result = await api.ListAsync(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25));
 
         Assert.Equal(2, result.Count);
+    }
+
+    [Fact]
+    public async Task ListAsyncでCalendarAPIの応答が複数のページに分かれている場合すべてのページのEventが取得される()
+    {
+        server.Given(Request.Create().WithPath("/calendar/v3/calendars/primary/events").UsingGet()
+                .WithParam("pageToken", MatchBehaviour.RejectOnMatch))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                kind = "calendar#events",
+                nextPageToken = "page-2",
+                items = new[]
+                {
+                    new { id = "event-1", etag = "etag-1", summary = "1ページ目の会議", start = new { dateTime = "2026-11-23T10:30:00+09:00" }, end = new { dateTime = "2026-11-23T11:30:00+09:00" } },
+                },
+            }));
+        server.Given(Request.Create().WithPath("/calendar/v3/calendars/primary/events").UsingGet()
+                .WithParam("pageToken", "page-2"))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                kind = "calendar#events",
+                items = new[]
+                {
+                    new { id = "event-2", etag = "etag-2", summary = "2ページ目の会議", start = new { dateTime = "2026-11-24T10:30:00+09:00" }, end = new { dateTime = "2026-11-24T11:30:00+09:00" } },
+                },
+            }));
+        IGoogleCalendarRawEventListApi api = CreateApi();
+
+        var result = await api.ListAsync(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25));
+
+        Assert.Equal(["event-1", "event-2"], result.Select(item => item.Id));
     }
 
     [Fact]
