@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Presentation.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="Moq" Version="4.21.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- Scopeのテスト用ヘルパーは、共通のPresentation.Testsと同じファイルを使う -->
+  <ItemGroup>
+    <Compile Include="..\..\..\Shared\Tests\Presentation.Tests\Scope\TestScopeFactory.cs" Link="Scope\TestScopeFactory.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Presentation.GoogleCalendar\Presentation.GoogleCalendar.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Presentation\Presentation.csproj" />
+    <ProjectReference Include="..\..\Application.GoogleCalendar\Application.GoogleCalendar.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Application\Application.csproj" />
+  </ItemGroup>
+
+</Project>
