@@ -11,6 +11,7 @@ public sealed class GoogleCalendarEventAdapter(
     : IScheduleListQueryRepository, IScheduleDetailQueryRepository, IScheduleRepository
 {
     private const string DateFormat = "yyyy-MM-dd";
+    private const string WarningConditionsPropertyKey = "weatherWarningConditions";
 
     // Google Calendar SDKは失敗を例外(GoogleApiException)で通知する。対象の削除済み(404)・更新済み(412)は業務上起こり得る
     // 想定内の失敗なので、ここ(外部SDKとの境目)でだけcatchして結果の型に変える。集約の読み書きでは、どちらも「他で変更された」として扱う。それ以外の失敗は想定外として、catchせずそのまま通す。
@@ -42,7 +43,8 @@ public sealed class GoogleCalendarEventAdapter(
             ToTitle(calendarEvent),
             ToPeriod(calendarEvent),
             ToLocation(calendarEvent),
-            ToDescription(calendarEvent));
+            ToDescription(calendarEvent),
+            ToWarningConditions(calendarEvent));
     }
 
     public async Task<ScheduleLoadResult> LoadAsync(ScheduleIdentity identity)
@@ -68,7 +70,8 @@ public sealed class GoogleCalendarEventAdapter(
             ToTitle(calendarEvent),
             ToPeriod(calendarEvent),
             ToLocation(calendarEvent),
-            ToDescription(calendarEvent));
+            ToDescription(calendarEvent),
+            ToWarningConditions(calendarEvent));
     }
 
     public async Task AddAsync(Schedule schedule)
@@ -110,7 +113,12 @@ public sealed class GoogleCalendarEventAdapter(
     }
 
     private static ScheduleReadModel ToReadModel(Event calendarEvent)
-        => new(new ScheduleId(calendarEvent.Id!), ToTitle(calendarEvent), ToPeriod(calendarEvent), ToLocation(calendarEvent));
+        => new(
+            new ScheduleId(calendarEvent.Id!),
+            ToTitle(calendarEvent),
+            ToPeriod(calendarEvent),
+            ToLocation(calendarEvent),
+            ToWarningConditions(calendarEvent));
 
     private static ScheduleIdentity ToIdentity(Event calendarEvent)
         => new(new ScheduleId(calendarEvent.Id!), calendarEvent.ETag!);
@@ -126,14 +134,16 @@ public sealed class GoogleCalendarEventAdapter(
         if (range.IsAllDay)
         {
             // Google Calendarの終日予定はEnd.Dateが排他的(翌日)のため、終了日に1日足して送る。
-            start = new EventDateTime { Date = schedule.Period.StartDate.ToString(DateFormat) };
+            start = new EventDateTime { Date = schedule.Period.StartDate.Value.ToString(DateFormat) };
             end = new EventDateTime { Date = schedule.Period.EndDate.AddDays(1).ToString(DateFormat) };
         }
         else
         {
-            start = new EventDateTime { DateTimeDateTimeOffset = new DateTimeOffset(schedule.Period.StartDate.ToDateTime(range.StartTime!.Value)) };
+            start = new EventDateTime { DateTimeDateTimeOffset = new DateTimeOffset(schedule.Period.StartDate.Value.ToDateTime(range.StartTime!.Value)) };
             end = new EventDateTime { DateTimeDateTimeOffset = new DateTimeOffset(schedule.Period.EndDate.ToDateTime(range.EndTime!.Value)) };
         }
+
+        var warningConditionsJson = WeatherWarningConditionsExtendedPropertyMapper.ToJson(schedule.WarningConditions);
 
         return new Event
         {
@@ -142,6 +152,12 @@ public sealed class GoogleCalendarEventAdapter(
             End = end,
             Location = schedule.Location?.Value ?? string.Empty,
             Description = schedule.Description.Value,
+            ExtendedProperties = warningConditionsJson is null
+                ? null
+                : new Event.ExtendedPropertiesData
+                {
+                    Private__ = new Dictionary<string, string> { [WarningConditionsPropertyKey] = warningConditionsJson },
+                },
         };
     }
 
@@ -156,6 +172,13 @@ public sealed class GoogleCalendarEventAdapter(
     private static LocationName? ToLocation(Event calendarEvent)
         => string.IsNullOrWhiteSpace(calendarEvent.Location) ? null : new LocationName(calendarEvent.Location);
 
+    private static WeatherWarningConditions ToWarningConditions(Event calendarEvent)
+    {
+        string? json = null;
+        calendarEvent.ExtendedProperties?.Private__?.TryGetValue(WarningConditionsPropertyKey, out json);
+        return WeatherWarningConditionsExtendedPropertyMapper.FromJson(json);
+    }
+
     private static SchedulePeriod ToPeriod(Event calendarEvent)
     {
         if (calendarEvent.Start.Date is not null)
@@ -163,13 +186,13 @@ public sealed class GoogleCalendarEventAdapter(
             // Google Calendarの終日予定はEnd.Dateが排他的(翌日)のため、1日前にして内包的な終了日にする。
             var startDate = DateOnly.ParseExact(calendarEvent.Start.Date, DateFormat);
             var endDate = DateOnly.ParseExact(calendarEvent.End.Date!, DateFormat).AddDays(-1);
-            return new SchedulePeriod(startDate, endDate, new ScheduleTimeRange(null, null));
+            return new SchedulePeriod(new ScheduleStartDate(startDate), endDate, new ScheduleTimeRange(null, null));
         }
 
         var startDateTime = calendarEvent.Start.DateTimeDateTimeOffset!.Value.DateTime;
         var endDateTime = calendarEvent.End.DateTimeDateTimeOffset!.Value.DateTime;
         return new SchedulePeriod(
-            DateOnly.FromDateTime(startDateTime),
+            new ScheduleStartDate(DateOnly.FromDateTime(startDateTime)),
             DateOnly.FromDateTime(endDateTime),
             new ScheduleTimeRange(TimeOnly.FromDateTime(startDateTime), TimeOnly.FromDateTime(endDateTime)));
     }

@@ -21,9 +21,13 @@ public sealed class ScheduleRegistrationWindowFactory(
         var locationInput = await ScheduleLocationInputViewModel.CreateAsync(getLocationsUseCaseScopeFactory);
         var periodInput = SchedulePeriodInputViewModel.CreateDefault(timeProvider.GetLocalNow().DateTime);
         var titleDescriptionInput = new ScheduleTitleDescriptionInputViewModel();
-        var weatherInput = await ScheduleWeatherViewModel.CreateAsync(getLocationWeatherUseCaseScopeFactory, periodInput, locationInput);
-        var inputView = new ScheduleInputView(titleDescriptionInput, periodInput, locationInput, weatherInput);
-        var viewModel = new ScheduleRegistrationViewModel(registerUseCaseScopeFactory, titleDescriptionInput, periodInput, locationInput);
+        var weathers = new LocationWeathers(getLocationWeatherUseCaseScopeFactory);
+        var warningConditions = new WarningConditionTableViewModel(periodInput, weathers);
+        // 期間・場所・警告条件のOffsetの変更イベントを購読して自分で天気を取り直すため、生成するだけで参照は持たない
+        await WeatherRefreshInstructionViewModel.CreateAsync(periodInput, locationInput, warningConditions, weathers);
+        var weatherDisplay = new ScheduleWeatherDisplayViewModel(weathers, periodInput);
+        var inputView = new ScheduleInputView(titleDescriptionInput, periodInput, locationInput, weatherDisplay, warningConditions);
+        var viewModel = new ScheduleRegistrationViewModel(registerUseCaseScopeFactory, titleDescriptionInput, periodInput, locationInput, warningConditions);
 
         return new ScheduleRegistrationWindow(viewModel, inputView, locationInput, registrationWindowFactory);
     }
@@ -50,9 +54,14 @@ public sealed class ScheduleRegistrationWindowFactory(
         var locationInput = await ScheduleLocationInputViewModel.CreateAsync(getLocationsUseCaseScopeFactory, detail.Location);
         var periodInput = new SchedulePeriodInputViewModel(detail.Period);
         var titleDescriptionInput = new ScheduleTitleDescriptionInputViewModel(detail.Title, detail.Description);
-        var weatherInput = await ScheduleWeatherViewModel.CreateAsync(getLocationWeatherUseCaseScopeFactory, periodInput, locationInput);
-        var inputView = new ScheduleInputView(titleDescriptionInput, periodInput, locationInput, weatherInput);
-        var viewModel = new ScheduleUpdateViewModel(updateUseCaseScopeFactory, deleteUseCaseScopeFactory, detail.Identity, titleDescriptionInput, periodInput, locationInput);
+        var weathers = new LocationWeathers(getLocationWeatherUseCaseScopeFactory);
+        var warningConditions = new WarningConditionTableViewModel(periodInput, weathers);
+        warningConditions.LoadWarningConditions(detail.WarningConditions);
+        // 期間・場所・警告条件のOffsetの変更イベントを購読して自分で天気を取り直すため、生成するだけで参照は持たない
+        await WeatherRefreshInstructionViewModel.CreateAsync(periodInput, locationInput, warningConditions, weathers);
+        var weatherDisplay = new ScheduleWeatherDisplayViewModel(weathers, periodInput);
+        var inputView = new ScheduleInputView(titleDescriptionInput, periodInput, locationInput, weatherDisplay, warningConditions);
+        var viewModel = new ScheduleUpdateViewModel(updateUseCaseScopeFactory, deleteUseCaseScopeFactory, detail.Identity, titleDescriptionInput, periodInput, locationInput, warningConditions);
 
         return new ScheduleUpdateWindow(viewModel, inputView, locationInput, registrationWindowFactory);
     }

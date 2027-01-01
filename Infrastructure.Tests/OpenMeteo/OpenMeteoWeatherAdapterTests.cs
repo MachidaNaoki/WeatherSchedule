@@ -15,6 +15,8 @@ public class OpenMeteoWeatherAdapterTests
 
     private OpenMeteoWeatherAdapter CreateAdapter() => new(forecastApiMock.Object, archiveApiMock.Object, TestTimeProvider.At(Now));
 
+    private static HashSet<GeoCoordinate> SingleCoordinateSet(GeoCoordinate coordinate) => new() { coordinate };
+
     private static IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>> SingleResult(
         GeoCoordinate coordinate, DateOnly date, int weatherCode) => new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>
         {
@@ -48,36 +50,21 @@ public class OpenMeteoWeatherAdapterTests
             .ReturnsAsync(SingleResult(coordinate, today, code));
         var adapter = CreateAdapter();
 
-        var result = await adapter.GetDailyForecastAsync(new HashSet<GeoCoordinate> { coordinate }, today, today);
+        var result = await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { today } });
 
         Assert.Equal(expected, result[coordinate][today]);
     }
 
     [Fact]
-    public async Task endDateが現在日時から14日より先の場合end_dateが14日後に切り詰められてforecastApiが呼ばれる()
+    public async Task 日付がMaxForecastDaysAheadを超えるものだけの場合どちらのAPIも呼ばれず空の結果になる()
     {
+        var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
         var today = Today;
-        var clampedEnd = today.AddDays(14);
-        forecastApiMock
-            .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), today, clampedEnd, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>());
         var adapter = CreateAdapter();
-        var coordinates = new HashSet<GeoCoordinate> { new GeoCoordinate(35.681236m, 139.767125m) };
 
-        await adapter.GetDailyForecastAsync(coordinates, today, today.AddDays(30));
-
-        forecastApiMock.Verify(api => api.GetDailyForecastAsync(coordinates, today, clampedEnd, It.IsAny<CancellationToken>()), Times.Once());
-        archiveApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
-    }
-
-    [Fact]
-    public async Task startDateが現在日時から14日より先の場合どちらのAPIも呼ばずに空の結果が返る()
-    {
-        var adapter = CreateAdapter();
-        var startDate = Today.AddDays(20);
-        var coordinates = new HashSet<GeoCoordinate> { new GeoCoordinate(35.681236m, 139.767125m) };
-
-        var result = await adapter.GetDailyForecastAsync(coordinates, startDate, startDate.AddDays(5));
+        var result = await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { today.AddDays(20) } });
 
         Assert.Empty(result);
         forecastApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
@@ -85,72 +72,145 @@ public class OpenMeteoWeatherAdapterTests
     }
 
     [Fact]
-    public async Task 日付範囲が全て7日より前の場合archiveApiのみ呼ばれる()
+    public async Task 日付にMaxForecastDaysAheadを超えるものが混在する場合は超えた日付を除いた範囲でforecastApiが呼ばれる()
     {
         var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
-        var startDate = Today.AddDays(-20);
-        var endDate = Today.AddDays(-10);
-        archiveApiMock
-            .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), startDate, endDate, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(SingleResult(coordinate, startDate, 0));
+        var today = Today;
+        forecastApiMock
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinate))), today, today, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinate, today, 0));
         var adapter = CreateAdapter();
 
-        var result = await adapter.GetDailyForecastAsync(new HashSet<GeoCoordinate> { coordinate }, startDate, endDate);
+        var result = await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { today, today.AddDays(20) } });
 
-        Assert.Equal(WeatherCondition.Clear, result[coordinate][startDate]);
+        Assert.Equal(WeatherCondition.Clear, result[coordinate][today]);
+        archiveApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task 日付が全てArchiveThresholdDaysAgoより前の場合archiveApiのみがその場所の日付集合のMinMaxで呼ばれる()
+    {
+        var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
+        var today = Today;
+        var oldDate = today.AddDays(-20);
+        var newDate = today.AddDays(-10);
+        archiveApiMock
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinate))), oldDate, newDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinate, oldDate, 0));
+        var adapter = CreateAdapter();
+
+        var result = await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { oldDate, newDate } });
+
+        Assert.Equal(WeatherCondition.Clear, result[coordinate][oldDate]);
         forecastApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]
-    public async Task 日付範囲が7日境界をまたぐ場合forecastApiとarchiveApiの両方が呼ばれ結果がマージされる()
+    public async Task 日付が境界をまたぐ場合forecastApiとarchiveApiの両方が呼ばれ結果がマージされる()
     {
         var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
         var today = Today;
-        var startDate = today.AddDays(-10);
-        var endDate = today.AddDays(-3);
-        var boundaryDate = today.AddDays(-7);
-        var archiveEndDate = boundaryDate.AddDays(-1);
+        var archiveDate = today.AddDays(-10);
+        var forecastDate = today.AddDays(-3);
         archiveApiMock
-            .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), startDate, archiveEndDate, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(SingleResult(coordinate, startDate, 0));
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinate))), archiveDate, archiveDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinate, archiveDate, 0));
         forecastApiMock
-            .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), boundaryDate, endDate, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(SingleResult(coordinate, endDate, 61));
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinate))), forecastDate, forecastDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinate, forecastDate, 61));
         var adapter = CreateAdapter();
 
-        var result = await adapter.GetDailyForecastAsync(new HashSet<GeoCoordinate> { coordinate }, startDate, endDate);
+        var result = await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { archiveDate, forecastDate } });
 
-        Assert.Equal(WeatherCondition.Clear, result[coordinate][startDate]);
-        Assert.Equal(WeatherCondition.Rain, result[coordinate][endDate]);
+        Assert.Equal(WeatherCondition.Clear, result[coordinate][archiveDate]);
+        Assert.Equal(WeatherCondition.Rain, result[coordinate][forecastDate]);
     }
 
     [Fact]
-    public async Task 開始日と終了日がちょうど7日前の場合forecastApiのみ呼ばれる()
+    public async Task 複数の場所がある場合場所ごとに1件ずつ別の期間でAPIが呼ばれる()
     {
+        var coordinateA = new GeoCoordinate(35.681236m, 139.767125m);
+        var coordinateB = new GeoCoordinate(34.681236m, 138.767125m);
+        var today = Today;
+        var archiveDate = today.AddDays(-10);
+        var forecastDate = today.AddDays(-3);
+        archiveApiMock
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinateA))), archiveDate, archiveDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinateA, archiveDate, 0));
+        forecastApiMock
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinateB))), forecastDate, forecastDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinateB, forecastDate, 61));
+        var adapter = CreateAdapter();
+
+        var result = await adapter.GetDailyForecastAsync(new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>>
+        {
+            [coordinateA] = new HashSet<DateOnly> { archiveDate },
+            [coordinateB] = new HashSet<DateOnly> { forecastDate },
+        });
+
+        Assert.Equal(WeatherCondition.Clear, result[coordinateA][archiveDate]);
+        Assert.Equal(WeatherCondition.Rain, result[coordinateB][forecastDate]);
+        archiveApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once());
+        forecastApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task APIが範囲内の要求していない日付も返す場合求められた日付だけに絞り込まれる()
+    {
+        var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
+        var today = Today;
+        var requestedOld = today.AddDays(-10);
+        var requestedNew = today.AddDays(-8);
+        var gapDate = today.AddDays(-9);
+        archiveApiMock
+            .Setup(api => api.GetDailyForecastAsync(It.Is<HashSet<GeoCoordinate>>(s => s.SetEquals(SingleCoordinateSet(coordinate))), requestedOld, requestedNew, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>
+            {
+                [coordinate] = new Dictionary<DateOnly, int>
+                {
+                    [requestedOld] = 0,
+                    [gapDate] = 61,
+                    [requestedNew] = 71,
+                },
+            });
+        var adapter = CreateAdapter();
+
+        var result = await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { requestedOld, requestedNew } });
+
+        Assert.Equal(new[] { requestedOld, requestedNew }.OrderBy(d => d), result[coordinate].Keys.OrderBy(d => d));
+    }
+
+    [Fact]
+    public async Task 日付がちょうど7日前の場合forecastApiのみ呼ばれる()
+    {
+        var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
         var date = Today.AddDays(-7);
         forecastApiMock
             .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), date, date, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>());
         var adapter = CreateAdapter();
-        var coordinates = new HashSet<GeoCoordinate> { new GeoCoordinate(35.681236m, 139.767125m) };
 
-        await adapter.GetDailyForecastAsync(coordinates, date, date);
+        await adapter.GetDailyForecastAsync(new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { date } });
 
         archiveApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
         forecastApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), date, date, It.IsAny<CancellationToken>()), Times.Once());
     }
 
     [Fact]
-    public async Task 開始日と終了日がちょうど8日前の場合archiveApiのみ呼ばれる()
+    public async Task 日付がちょうど8日前の場合archiveApiのみ呼ばれる()
     {
+        var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
         var date = Today.AddDays(-8);
         archiveApiMock
             .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), date, date, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>());
         var adapter = CreateAdapter();
-        var coordinates = new HashSet<GeoCoordinate> { new GeoCoordinate(35.681236m, 139.767125m) };
 
-        await adapter.GetDailyForecastAsync(coordinates, date, date);
+        await adapter.GetDailyForecastAsync(new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { date } });
 
         forecastApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never());
         archiveApiMock.Verify(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), date, date, It.IsAny<CancellationToken>()), Times.Once());
@@ -160,15 +220,15 @@ public class OpenMeteoWeatherAdapterTests
     public async Task 未知の天気コードが返された場合ArgumentOutOfRangeExceptionがスローされる()
     {
         var coordinate = new GeoCoordinate(35.681236m, 139.767125m);
-        var startDate = Today.AddDays(-20);
-        var endDate = Today.AddDays(-10);
+        var today = Today;
+        var date = today.AddDays(-20);
         archiveApiMock
-            .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), startDate, endDate, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(SingleResult(coordinate, startDate, 999));
+            .Setup(api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), date, date, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SingleResult(coordinate, date, 999));
         var adapter = CreateAdapter();
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => adapter.GetDailyForecastAsync(new HashSet<GeoCoordinate> { coordinate }, startDate, endDate));
+            () => adapter.GetDailyForecastAsync(new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { date } }));
     }
 
     [Fact]
@@ -182,7 +242,9 @@ public class OpenMeteoWeatherAdapterTests
         var adapter = CreateAdapter();
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        await adapter.GetDailyForecastAsync(new HashSet<GeoCoordinate> { coordinate }, today, today, cancellationTokenSource.Token);
+        await adapter.GetDailyForecastAsync(
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = new HashSet<DateOnly> { today } },
+            cancellationTokenSource.Token);
 
         forecastApiMock.Verify(
             api => api.GetDailyForecastAsync(It.IsAny<HashSet<GeoCoordinate>>(), today, today, cancellationTokenSource.Token), Times.Once());
@@ -199,7 +261,7 @@ public class OpenMeteoWeatherAdapterTests
             .ReturnsAsync(SingleResult(coordinate, today, 61));
         var adapter = CreateAdapter();
 
-        var result = await adapter.GetDailyForecastAsync(coordinate, today, today);
+        var result = await adapter.GetDailyForecastAsync(coordinate, new HashSet<DateOnly> { today });
 
         Assert.Equal(new Dictionary<DateOnly, WeatherCondition> { [today] = WeatherCondition.Rain }, result);
     }
@@ -213,7 +275,7 @@ public class OpenMeteoWeatherAdapterTests
             .ReturnsAsync(new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>());
         var adapter = CreateAdapter();
 
-        var result = await adapter.GetDailyForecastAsync(new GeoCoordinate(35.681236m, 139.767125m), today, today);
+        var result = await adapter.GetDailyForecastAsync(new GeoCoordinate(35.681236m, 139.767125m), new HashSet<DateOnly> { today });
 
         Assert.Empty(result);
     }
@@ -229,7 +291,7 @@ public class OpenMeteoWeatherAdapterTests
         var adapter = CreateAdapter();
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        await adapter.GetDailyForecastAsync(coordinate, today, today, cancellationTokenSource.Token);
+        await adapter.GetDailyForecastAsync(coordinate, new HashSet<DateOnly> { today }, cancellationTokenSource.Token);
 
         forecastApiMock.Verify(
             api => api.GetDailyForecastAsync(It.IsAny<IReadOnlySet<GeoCoordinate>>(), today, today, cancellationTokenSource.Token), Times.Once());

@@ -36,6 +36,9 @@ public class GoogleCalendarEventAdapterTests
         return new GoogleCalendarEventAdapter(listApiMock.Object, getApiMock.Object, writeApiMock.Object);
     }
 
+    private static WeatherWarningConditions EmptyWarningConditions() =>
+        new(new Dictionary<DayOffset, WarningConditionSet>());
+
     [Fact]
     public async Task ListAsyncでは繰り返し予定のインスタンスは結果から除外される()
     {
@@ -71,7 +74,7 @@ public class GoogleCalendarEventAdapterTests
         var result = await adapter.ListAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25)));
 
         var item = Assert.Single(result);
-        Assert.Equal(new DateOnly(2026, 11, 23), item.Period.StartDate);
+        Assert.Equal(new ScheduleStartDate(new DateOnly(2026, 11, 23)), item.Period.StartDate);
         Assert.Equal(new DateOnly(2026, 11, 23), item.Period.EndDate);
     }
 
@@ -94,8 +97,38 @@ public class GoogleCalendarEventAdapterTests
         var result = await adapter.ListAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 28)));
 
         var item = Assert.Single(result);
-        Assert.Equal(new DateOnly(2026, 11, 23), item.Period.StartDate);
+        Assert.Equal(new ScheduleStartDate(new DateOnly(2026, 11, 23)), item.Period.StartDate);
         Assert.Equal(new DateOnly(2026, 11, 25), item.Period.EndDate);
+    }
+
+    [Fact]
+    public async Task ListAsyncでCalendarAPIがExtendedPropertiesを返す場合警告条件がScheduleReadModelに設定される()
+    {
+        var adapter = CreateAdapter(out var listApiMock, out _, out _);
+        var calendarEvent = CreateTimedEvent("event-1", "etag-1", "会議");
+        calendarEvent.ExtendedProperties = new Event.ExtendedPropertiesData
+        {
+            Private__ = new Dictionary<string, string> { ["weatherWarningConditions"] = "{\"1\":[\"snow\"]}" },
+        };
+        listApiMock.Setup(a => a.ListAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>())).ReturnsAsync(new List<Event> { calendarEvent });
+
+        var result = await adapter.ListAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25)));
+
+        var item = Assert.Single(result);
+        var warningConditions = Assert.Single(item.WarningConditions.Conditions);
+        Assert.Equal(new DayOffset(1), warningConditions.Key);
+        Assert.True(warningConditions.Value.Value.SetEquals(new HashSet<WeatherCondition> { WeatherCondition.Snow }));
+    }
+
+    [Fact]
+    public async Task ListAsyncでCalendarAPIがExtendedPropertiesを返さない場合警告条件が空になる()
+    {
+        var adapter = CreateAdapter(out var listApiMock, out _, out _);
+        listApiMock.Setup(a => a.ListAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>())).ReturnsAsync(new List<Event> { CreateTimedEvent("event-1", "etag-1", "会議") });
+
+        var result = await adapter.ListAsync(new ScheduleRetrievalPeriod(new DateTime(2026, 11, 23), new DateTime(2026, 11, 25)));
+
+        Assert.Empty(Assert.Single(result).WarningConditions.Conditions);
     }
 
     [Fact]
@@ -159,10 +192,31 @@ public class GoogleCalendarEventAdapterTests
         Assert.Equal("etag-1", result.Identity.ETag);
         Assert.Equal("会議", result.Title?.Value);
         Assert.Equal(
-            new SchedulePeriod(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
             result.Period);
         Assert.Equal("東京", result.Location?.Value);
         Assert.Equal("詳細", result.Description.Value);
+    }
+
+    [Fact]
+    public async Task GetAsyncでCalendarAPIがExtendedPropertiesを返す場合警告条件がScheduleDetailDtoに設定される()
+    {
+        var adapter = CreateAdapter(out _, out var getApiMock, out _);
+        var eventWithExtendedProperties = CreateTimedEvent("event-1", "etag-1", "会議");
+        eventWithExtendedProperties.ExtendedProperties = new Event.ExtendedPropertiesData
+        {
+            Private__ = new Dictionary<string, string> { ["weatherWarningConditions"] = "{\"-1\":[\"rain\"]}" },
+        };
+        getApiMock.Setup(a => a.GetAsync("event-1")).ReturnsAsync(eventWithExtendedProperties);
+
+        var result = (await adapter.GetAsync(new ScheduleId("event-1"))) switch
+        {
+            ScheduleDetailDto value => value,
+            _ => throw new Xunit.Sdk.XunitException("Expected ScheduleDetailDto result."),
+        };
+        var warningConditions = Assert.Single(result.WarningConditions.Conditions);
+        Assert.Equal(new DayOffset(-1), warningConditions.Key);
+        Assert.True(warningConditions.Value.Value.SetEquals(new HashSet<WeatherCondition> { WeatherCondition.Rain }));
     }
 
     [Fact]
@@ -191,10 +245,31 @@ public class GoogleCalendarEventAdapterTests
         Assert.Equal("etag-1", schedule.Identity?.ETag);
         Assert.Equal("会議", schedule.Title?.Value);
         Assert.Equal(
-            new SchedulePeriod(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
             schedule.Period);
         Assert.Equal("東京", schedule.Location?.Value);
         Assert.Equal("詳細", schedule.Description.Value);
+    }
+
+    [Fact]
+    public async Task LoadAsyncでCalendarAPIがExtendedPropertiesを返す場合警告条件がScheduleに設定される()
+    {
+        var adapter = CreateAdapter(out _, out var getApiMock, out _);
+        var eventWithExtendedProperties = CreateTimedEvent("event-1", "etag-1", "会議");
+        eventWithExtendedProperties.ExtendedProperties = new Event.ExtendedPropertiesData
+        {
+            Private__ = new Dictionary<string, string> { ["weatherWarningConditions"] = "{\"1\":[\"snow\"]}" },
+        };
+        getApiMock.Setup(a => a.GetAsync("event-1")).ReturnsAsync(eventWithExtendedProperties);
+
+        var result = (await adapter.LoadAsync(new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"))) switch
+        {
+            Schedule value => value,
+            _ => throw new Xunit.Sdk.XunitException("Expected Schedule result."),
+        };
+        var warningConditions = Assert.Single(result.WarningConditions.Conditions);
+        Assert.Equal(new DayOffset(1), warningConditions.Key);
+        Assert.True(warningConditions.Value.Value.SetEquals(new HashSet<WeatherCondition> { WeatherCondition.Snow }));
     }
 
     [Fact]
@@ -219,19 +294,21 @@ public class GoogleCalendarEventAdapterTests
         Assert.True(result is ScheduleLoadChangedByOthers);
     }
 
-    private static Schedule CreateSchedule(string? title, string? location = null, string description = "") =>
+    private static Schedule CreateSchedule(string? title, string? location = null, string description = "", WeatherWarningConditions? warningConditions = null) =>
         new(
             title is null ? null : new ScheduleTitle(title),
-            new SchedulePeriod(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
             location is null ? null : new LocationName(location),
-            new ScheduleDescription(description));
+            new ScheduleDescription(description),
+            warningConditions ?? EmptyWarningConditions());
 
-    private static Schedule CreateExistingSchedule() => new(
+    private static Schedule CreateExistingSchedule(WeatherWarningConditions? warningConditions = null) => new(
         new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"),
         new ScheduleTitle("別の予定"),
-        new SchedulePeriod(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
+        new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
         null,
-        new ScheduleDescription(""));
+        new ScheduleDescription(""),
+        warningConditions ?? EmptyWarningConditions());
 
     [Fact]
     public async Task AddAsyncを呼ぶと件名と場所と説明がEventに変換されてWriteApiに渡される()
@@ -264,14 +341,42 @@ public class GoogleCalendarEventAdapterTests
         writeApiMock.Setup(a => a.InsertAsync(It.IsAny<Event>())).ReturnsAsync(CreateTimedEvent("event-1", "etag-1", "会議"));
         var schedule = new Schedule(
             new ScheduleTitle("会議"),
-            new SchedulePeriod(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 25), new ScheduleTimeRange(null, null)),
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 25), new ScheduleTimeRange(null, null)),
             null,
-            new ScheduleDescription(""));
+            new ScheduleDescription(""),
+            EmptyWarningConditions());
 
         await adapter.AddAsync(schedule);
 
         writeApiMock.Verify(a => a.InsertAsync(It.Is<Event>(e =>
             e.Start.Date == "2026-11-23" && e.End.Date == "2026-11-26" && e.Start.DateTimeDateTimeOffset == null)), Times.Once());
+    }
+
+    [Fact]
+    public async Task AddAsyncで警告条件がある場合ExtendedPropertiesにJSON文字列が設定されてWriteApiに渡される()
+    {
+        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+        writeApiMock.Setup(a => a.InsertAsync(It.IsAny<Event>())).ReturnsAsync(CreateTimedEvent("event-1", "etag-1", "会議"));
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+        });
+        var schedule = CreateSchedule("会議", warningConditions: warningConditions);
+
+        await adapter.AddAsync(schedule);
+
+        writeApiMock.Verify(a => a.InsertAsync(It.Is<Event>(e => e.ExtendedProperties!.Private__!["weatherWarningConditions"] == "{\"-1\":[\"rain\"]}")), Times.Once());
+    }
+
+    [Fact]
+    public async Task AddAsyncで警告条件が空の場合ExtendedPropertiesを設定せずにWriteApiに渡される()
+    {
+        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+        writeApiMock.Setup(a => a.InsertAsync(It.IsAny<Event>())).ReturnsAsync(CreateTimedEvent("event-1", "etag-1", "会議"));
+
+        await adapter.AddAsync(CreateSchedule("会議"));
+
+        writeApiMock.Verify(a => a.InsertAsync(It.Is<Event>(e => e.ExtendedProperties == null)), Times.Once());
     }
 
     [Fact]
@@ -285,6 +390,21 @@ public class GoogleCalendarEventAdapterTests
         Assert.True(result is ScheduleSaveSucceeded);
         writeApiMock.Verify(a => a.UpdateAsync(It.Is<Event>(e => e.Summary == "別の予定" && e.ETag == "etag-1"), "event-1"), Times.Once());
         writeApiMock.Verify(a => a.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task SaveAsyncでの更新で警告条件がある場合ExtendedPropertiesにJSON文字列が設定されてWriteApiに渡される()
+    {
+        var adapter = CreateAdapter(out _, out _, out var writeApiMock);
+        writeApiMock.Setup(a => a.UpdateAsync(It.IsAny<Event>(), "event-1")).ReturnsAsync(CreateTimedEvent("event-1", "etag-2", "別の予定"));
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+        });
+
+        await adapter.SaveAsync(CreateExistingSchedule(warningConditions));
+
+        writeApiMock.Verify(a => a.UpdateAsync(It.Is<Event>(e => e.ExtendedProperties!.Private__!["weatherWarningConditions"] == "{\"-1\":[\"rain\"]}"), "event-1"), Times.Once());
     }
 
     [Theory]

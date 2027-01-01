@@ -12,7 +12,8 @@ public partial class ScheduleInputView : UserControl
         ScheduleTitleDescriptionInputViewModel titleDescription,
         SchedulePeriodInputViewModel period,
         ScheduleLocationInputViewModel location,
-        ScheduleWeatherViewModel weather)
+        ScheduleWeatherDisplayViewModel weather,
+        WarningConditionTableViewModel warningConditions)
     {
         InitializeComponent();
 
@@ -21,6 +22,7 @@ public partial class ScheduleInputView : UserControl
         PeriodSection.DataContext = period;
         LocationSection.DataContext = location;
         WeatherSection.DataContext = weather;
+        WarningSection.DataContext = warningConditions;
 
         StartDatePicker.SelectedDateChanged += RevertIfDateCleared;
         EndDatePicker.SelectedDateChanged += RevertIfDateCleared;
@@ -38,7 +40,7 @@ public partial class ScheduleInputView : UserControl
 
     private void OnWeatherPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ScheduleWeatherViewModel.Weathers))
+        if (e.PropertyName == nameof(ScheduleWeatherDisplayViewModel.Weathers))
         {
             WeatherScrollViewer.ScrollToLeftEnd();
         }

@@ -6,12 +6,15 @@ namespace Application.Tests;
 
 public class ScheduleOutlineAssemblerTests
 {
-    private static ScheduleReadModel CreateReadModel(string scheduleId, LocationName? location)
+    private static readonly WeatherWarningConditions NoWarningConditions = new(new Dictionary<DayOffset, WarningConditionSet>());
+
+    private static ScheduleReadModel CreateReadModel(string scheduleId, LocationName? location, WeatherWarningConditions? warningConditions = null)
         => new(
             new ScheduleId(scheduleId),
             new ScheduleTitle("会議"),
-            new SchedulePeriod(new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 8), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
-            location);
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 8)), new DateOnly(2026, 12, 8), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
+            location,
+            warningConditions ?? NoWarningConditions);
 
     [Fact]
     public void 場所の無い予定はNoLocationSchedulesに場所のある予定は場所名毎にLocatedSchedulesにグルーピングされてまとめられる()
@@ -64,5 +67,22 @@ public class ScheduleOutlineAssemblerTests
 
         var group = Assert.Single(locatedSchedules.Groups);
         Assert.Equal(2, group.Value.Outlines.Count);
+    }
+
+    [Fact]
+    public void ReadModelのオフセット警告条件はOutlineの判定日警告条件に変換される()
+    {
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(-1)] = new WarningConditionSet(new[] { WeatherCondition.Rain }),
+        });
+        var items = new[] { CreateReadModel("event-1", null, warningConditions) };
+
+        var (noLocationSchedules, _) = ScheduleOutlineAssembler.Assemble(items);
+
+        var outline = Assert.Single(noLocationSchedules!.Outlines);
+        var warningCondition = Assert.Single(outline.WarningConditions.Conditions);
+        Assert.Equal(new WarningJudgmentDate(new DateOnly(2026, 12, 7)), warningCondition.Key);
+        Assert.True(warningCondition.Value.Value.SetEquals(new[] { WeatherCondition.Rain }));
     }
 }

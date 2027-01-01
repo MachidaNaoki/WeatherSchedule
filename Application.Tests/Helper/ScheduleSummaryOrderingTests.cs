@@ -7,7 +7,7 @@ namespace Application.Tests;
 public class ScheduleSummaryOrderingTests
 {
     private static ScheduleSummary CreateSummary(DateOnly startDate, DateOnly endDate, TimeOnly? startTime, TimeOnly? endTime, string scheduleId)
-        => new(new ScheduleTitle("予定"), new SchedulePeriod(startDate, endDate, new ScheduleTimeRange(startTime, endTime)), new ScheduleId(scheduleId));
+        => new(new ScheduleTitle("予定"), new SchedulePeriod(new ScheduleStartDate(startDate), endDate, new ScheduleTimeRange(startTime, endTime)), new ScheduleId(scheduleId));
 
     [Fact]
     public void 開始日の昇順になる()

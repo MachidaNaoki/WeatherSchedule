@@ -9,7 +9,8 @@ public partial class ScheduleRegistrationViewModel(
     IScopeFactory<RegisterScheduleUseCase> registerUseCaseScopeFactory,
     ScheduleTitleDescriptionInputViewModel titleDescriptionInput,
     SchedulePeriodInputViewModel periodInput,
-    ScheduleLocationInputViewModel locationInput)
+    ScheduleLocationInputViewModel locationInput,
+    WarningConditionTableViewModel warningConditions)
 {
     public event EventHandler? RegistrationSucceeded;
 
@@ -30,12 +31,24 @@ public partial class ScheduleRegistrationViewModel(
         }
         period = period ?? throw new UnreachableException();
 
+        WeatherWarningConditions? warningConditionsValue = null;
+        switch (warningConditions.BuildWarningConditions())
+        {
+            case WeatherWarningConditions created:
+                warningConditionsValue = created;
+                break;
+            case WarningConditionInputDuplicateOffset:
+                RegistrationFailed?.Invoke(this, "警告条件の日付が重複しています。");
+                return;
+        }
+        warningConditionsValue = warningConditionsValue ?? throw new UnreachableException();
+
         var title = titleDescriptionInput.BuildTitle();
         var location = locationInput.BuildLocation();
         var description = titleDescriptionInput.BuildDescription();
         await using (var scope = registerUseCaseScopeFactory.Create())
         {
-            await scope.Instance.ExecuteAsync(title, period, location, description);
+            await scope.Instance.ExecuteAsync(title, period, location, description, warningConditionsValue);
         }
 
         RegistrationSucceeded?.Invoke(this, EventArgs.Empty);

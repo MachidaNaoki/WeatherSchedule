@@ -18,5 +18,6 @@ public static class ScheduleOutlineAssembler
         return (noLocationSchedules, new LocationGroupedScheduleOutlines(locatedGroups));
     }
 
-    private static ScheduleOutline ToOutline(ScheduleReadModel item) => new(item.Id, item.Title, item.Period);
+    private static ScheduleOutline ToOutline(ScheduleReadModel item)
+        => new(item.Id, item.Title, item.Period, DateWarningConditions.Create(item.Period, item.WarningConditions));
 }

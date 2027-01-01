@@ -16,26 +16,37 @@ public sealed class OpenMeteoWeatherAdapter(
     private const int ArchiveThresholdDaysAgo = 7;
 
     public async Task<IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, WeatherCondition>>> GetDailyForecastAsync(
-        IReadOnlySet<GeoCoordinate> coordinates, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)
+        IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> datesByCoordinate, CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
-        var clampedEndDate = Min(endDate, today.AddDays(MaxForecastDaysAhead));
         var boundaryDate = today.AddDays(-ArchiveThresholdDaysAgo);
-        var archiveRange = ToRange(startDate, Min(clampedEndDate, boundaryDate.AddDays(-1)));
-        var forecastRange = ToRange(Max(startDate, boundaryDate), clampedEndDate);
+        var maxForecastDate = today.AddDays(MaxForecastDaysAhead);
 
-        var archiveResult = await FetchByRangeAsync(coordinates, archiveRange, archiveApi.GetDailyForecastAsync, cancellationToken);
-        var forecastResult = await FetchByRangeAsync(coordinates, forecastRange, forecastApi.GetDailyForecastAsync, cancellationToken);
+        var clippedDatesByCoordinate = ClipToForecastLimit(datesByCoordinate, maxForecastDate);
+        var forecastDatesByCoordinate = ExtractForecastDates(clippedDatesByCoordinate, boundaryDate);
+        var archiveDatesByCoordinate = ExtractArchiveDates(clippedDatesByCoordinate, forecastDatesByCoordinate);
+        var forecastRangeByCoordinate = ToDateRanges(forecastDatesByCoordinate);
+        var archiveRangeByCoordinate = ToDateRanges(archiveDatesByCoordinate);
 
-        return ToWeatherConditions(Merge(archiveResult, forecastResult));
+        var archiveResult = await FetchByRangesAsync(archiveRangeByCoordinate, archiveApi.GetDailyForecastAsync, cancellationToken);
+        var forecastResult = await FetchByRangesAsync(forecastRangeByCoordinate, forecastApi.GetDailyForecastAsync, cancellationToken);
+
+        var weatherCodesByCoordinate = clippedDatesByCoordinate.Keys
+            .Select(coordinate => (coordinate, WeatherCodes: ResolveWeatherCodes(
+                archiveDatesByCoordinate[coordinate], archiveResult.GetValueOrDefault(coordinate, EmptyWeatherCodes),
+                forecastDatesByCoordinate[coordinate], forecastResult.GetValueOrDefault(coordinate, EmptyWeatherCodes))))
+            .Where(pair => pair.WeatherCodes.Count > 0)
+            .ToDictionary(pair => pair.coordinate, pair => pair.WeatherCodes);
+
+        return ToWeatherConditions(weatherCodesByCoordinate);
     }
 
     // Open-Meteoの呼び出しは複数座標をまとめて受け取る形のため、1座標のセットで呼んで結果から取り出す
     public async Task<IReadOnlyDictionary<DateOnly, WeatherCondition>> GetDailyForecastAsync(
-        GeoCoordinate coordinate, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)
+        GeoCoordinate coordinate, IReadOnlySet<DateOnly> dates, CancellationToken cancellationToken = default)
     {
         var weathersByCoordinate = await GetDailyForecastAsync(
-            new HashSet<GeoCoordinate> { coordinate }, startDate, endDate, cancellationToken);
+            new Dictionary<GeoCoordinate, IReadOnlySet<DateOnly>> { [coordinate] = dates }, cancellationToken);
         return weathersByCoordinate.GetValueOrDefault(coordinate, EmptyWeatherConditions);
     }
 
@@ -43,32 +54,58 @@ public sealed class OpenMeteoWeatherAdapter(
 
     private static readonly IReadOnlyDictionary<DateOnly, int> EmptyWeatherCodes = new Dictionary<DateOnly, int>();
 
-    private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
+    // archiveDates/forecastDatesは排他的に振り分けられているため、
+    // 「その日付集合に属する分だけAPI結果から取り出して連結する」だけで良く、キー重複の解決は不要
+    private static IReadOnlyDictionary<DateOnly, int> ResolveWeatherCodes(
+        IReadOnlySet<DateOnly> archiveDates, IReadOnlyDictionary<DateOnly, int> archiveWeatherCodes,
+        IReadOnlySet<DateOnly> forecastDates, IReadOnlyDictionary<DateOnly, int> forecastWeatherCodes)
+    {
+        var fromArchive = archiveDates.Where(archiveWeatherCodes.ContainsKey).ToDictionary(date => date, date => archiveWeatherCodes[date]);
+        var fromForecast = forecastDates.Where(forecastWeatherCodes.ContainsKey).ToDictionary(date => date, date => forecastWeatherCodes[date]);
+        return fromArchive.Concat(fromForecast).ToDictionary(pair => pair.Key, pair => pair.Value);
+    }
 
-    private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
-
-    private static (DateOnly Min, DateOnly Max)? ToRange(DateOnly start, DateOnly end) => start <= end ? (start, end) : null;
-
-    private static async Task<IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>> FetchByRangeAsync(
-        IReadOnlySet<GeoCoordinate> coordinates, (DateOnly Min, DateOnly Max)? range,
+    private static async Task<IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>> FetchByRangesAsync(
+        IReadOnlyDictionary<GeoCoordinate, (DateOnly Min, DateOnly Max)?> rangeByCoordinate,
         Func<IReadOnlySet<GeoCoordinate>, DateOnly, DateOnly, CancellationToken, Task<IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>>> fetchAsync,
         CancellationToken cancellationToken)
-        => range is null
-            ? new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>()
-            : await fetchAsync(coordinates, range.Value.Min, range.Value.Max, cancellationToken);
+    {
+        var fetched = await Task.WhenAll(rangeByCoordinate
+            .Where(pair => pair.Value is not null)
+            .Select(async pair =>
+            {
+                var range = pair.Value!.Value;
+                var result = await fetchAsync(new HashSet<GeoCoordinate> { pair.Key }, range.Min, range.Max, cancellationToken);
+                return (pair.Key, WeatherCodes: result.GetValueOrDefault(pair.Key, EmptyWeatherCodes));
+            }));
 
-    private static IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>> Merge(
-        IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>> first,
-        IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>> second)
-        => first.Keys.Union(second.Keys).ToDictionary(
-            coordinate => coordinate,
-            coordinate => (IReadOnlyDictionary<DateOnly, int>)GetWeatherCodes(first, coordinate)
-                .Concat(GetWeatherCodes(second, coordinate))
-                .ToDictionary(pair => pair.Key, pair => pair.Value));
+        return fetched.ToDictionary(pair => pair.Key, pair => pair.WeatherCodes);
+    }
 
-    private static IReadOnlyDictionary<DateOnly, int> GetWeatherCodes(
-        IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>> source, GeoCoordinate coordinate)
-        => source.GetValueOrDefault(coordinate, EmptyWeatherCodes);
+    private static IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> ClipToForecastLimit(
+        IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> datesByCoordinate, DateOnly maxForecastDate)
+        => datesByCoordinate.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlySet<DateOnly>)pair.Value.Where(date => date <= maxForecastDate).ToHashSet());
+
+    private static IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> ExtractForecastDates(
+        IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> clippedDatesByCoordinate, DateOnly boundaryDate)
+        => clippedDatesByCoordinate.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlySet<DateOnly>)pair.Value.Where(date => date >= boundaryDate).ToHashSet());
+
+    private static IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> ExtractArchiveDates(
+        IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> clippedDatesByCoordinate,
+        IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> forecastDatesByCoordinate)
+        => clippedDatesByCoordinate.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlySet<DateOnly>)pair.Value.Except(forecastDatesByCoordinate[pair.Key]).ToHashSet());
+
+    private static IReadOnlyDictionary<GeoCoordinate, (DateOnly Min, DateOnly Max)?> ToDateRanges(
+        IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> datesByCoordinate)
+        => datesByCoordinate.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value.Count > 0 ? ((DateOnly Min, DateOnly Max)?)(pair.Value.Min(), pair.Value.Max()) : null);
 
     private static IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, WeatherCondition>> ToWeatherConditions(
         IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>> weatherCodesByCoordinate)

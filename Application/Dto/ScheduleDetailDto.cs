@@ -7,4 +7,5 @@ public sealed record ScheduleDetailDto(
     ScheduleTitle? Title,
     SchedulePeriod Period,
     LocationName? Location,
-    ScheduleDescription Description);
+    ScheduleDescription Description,
+    WeatherWarningConditions WarningConditions);

@@ -12,9 +12,9 @@ public class ScheduleViewModelTests
         return new ColumnHeaderViewModel(TimeProvider.System) { FirstDay = firstDay };
     }
 
-    private static ScheduleSummary CreateScheduleSummary(string? title, DateOnly startDate, TimeOnly? startTime, DateOnly endDate, TimeOnly? endTime, string scheduleId)
+    private static ScheduleSummary CreateScheduleSummary(string? title, DateOnly startDate, TimeOnly? startTime, DateOnly endDate, TimeOnly? endTime, string scheduleId, bool hasWeatherWarning = false)
     {
-        return new ScheduleSummary(title is null ? null : new ScheduleTitle(title), new SchedulePeriod(startDate, endDate, new ScheduleTimeRange(startTime, endTime)), new ScheduleId(scheduleId));
+        return new ScheduleSummary(title is null ? null : new ScheduleTitle(title), new SchedulePeriod(new ScheduleStartDate(startDate), endDate, new ScheduleTimeRange(startTime, endTime)), new ScheduleId(scheduleId), hasWeatherWarning);
     }
 
     [Fact]
@@ -121,6 +121,19 @@ public class ScheduleViewModelTests
 
         Assert.Equal(1, viewModel.StartColumnIndex);
         Assert.Equal(2, viewModel.ColumnSpan);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HasWeatherWarningがそのまま公開される(bool hasWeatherWarning)
+    {
+        var schedule = CreateScheduleSummary("会議", new DateOnly(2026, 11, 23), null, new DateOnly(2026, 11, 23), null, "event-id", hasWeatherWarning);
+        var columnHeader = CreateColumnHeader(new DateOnly(2026, 11, 23));
+
+        var viewModel = new ScheduleViewModel(schedule, columnHeader, _ => Task.CompletedTask);
+
+        Assert.Equal(hasWeatherWarning, viewModel.HasWeatherWarning);
     }
 
     [Fact]

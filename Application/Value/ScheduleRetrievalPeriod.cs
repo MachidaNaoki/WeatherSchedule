@@ -17,6 +17,8 @@ public sealed record ScheduleRetrievalPeriod
         }
     }
 
+    public IReadOnlyCollection<DateOnly> Dates => EnumerateDates(StartDate, LastDate).ToList();
+
     public ScheduleRetrievalPeriod(DateTime start, DateTime end)
     {
         if (start > end)
@@ -26,5 +28,13 @@ public sealed record ScheduleRetrievalPeriod
 
         Start = start;
         End = end;
+    }
+
+    private static IEnumerable<DateOnly> EnumerateDates(DateOnly startDate, DateOnly endDate)
+    {
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            yield return date;
+        }
     }
 }

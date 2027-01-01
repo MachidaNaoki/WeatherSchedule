@@ -6,10 +6,15 @@ namespace Application.Tests;
 
 public class ScheduleLocationGroupingTests
 {
-    private static ScheduleOutline CreateOutline(string title, DateOnly? startDate = null, string scheduleId = "event-id")
+    private static ScheduleOutline CreateOutline(string title, DateOnly? startDate = null, string scheduleId = "event-id", WeatherWarningConditions? warningConditions = null)
     {
         var date = startDate ?? new DateOnly(2026, 11, 23);
-        return new ScheduleOutline(new ScheduleId(scheduleId), new ScheduleTitle(title), new SchedulePeriod(date, date, new ScheduleTimeRange(null, null)));
+        var period = new SchedulePeriod(new ScheduleStartDate(date), date, new ScheduleTimeRange(null, null));
+        return new ScheduleOutline(
+            new ScheduleId(scheduleId),
+            new ScheduleTitle(title),
+            period,
+            DateWarningConditions.Create(period, warningConditions ?? new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>())));
     }
 
     [Fact]
@@ -140,5 +145,44 @@ public class ScheduleLocationGroupingTests
 
         var group = Assert.Single(result.UnregisteredLocationGroups);
         Assert.Equal(new[] { "会議A", "会議B" }, group.Schedules.Select(s => s.Title?.Value));
+    }
+
+    [Fact]
+    public void LocatedSchedulesの警告条件に合致する天気がweathersByLocationにあればHasWeatherWarningがtrueになる()
+    {
+        var tokyo = new LocationName("東京");
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(0)] = new WarningConditionSet(new[] { WeatherCondition.Rain }),
+        });
+        var locatedSchedules = new LocationGroupedScheduleOutlines(
+            new Dictionary<LocationName, ScheduleOutlines> { [tokyo] = new(new[] { CreateOutline("会議A", warningConditions: warningConditions) }) });
+        var weathersByLocation = new Dictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>>
+        {
+            [tokyo] = new Dictionary<DateOnly, WeatherCondition> { [new DateOnly(2026, 11, 23)] = WeatherCondition.Rain },
+        };
+
+        var result = ScheduleLocationGrouping.Group(null, locatedSchedules, weathersByLocation);
+
+        var group = Assert.Single(result.RegisteredLocationGroups);
+        Assert.True(Assert.Single(group.Schedules).HasWeatherWarning);
+    }
+
+    [Fact]
+    public void NoLocationSchedulesは天気が無いためHasWeatherWarningが常にfalseになる()
+    {
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(0)] = new WarningConditionSet(new[] { WeatherCondition.Rain }),
+        });
+        var noLocationSchedules = new ScheduleOutlines(new[] { CreateOutline("会議A", warningConditions: warningConditions) });
+        var locatedSchedules = new LocationGroupedScheduleOutlines(new Dictionary<LocationName, ScheduleOutlines>());
+
+        var result = ScheduleLocationGrouping.Group(
+            noLocationSchedules,
+            locatedSchedules,
+            new Dictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>>());
+
+        Assert.False(Assert.Single(result.UnregisteredLocationGroups[0].Schedules).HasWeatherWarning);
     }
 }

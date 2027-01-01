@@ -4,6 +4,8 @@ namespace Application;
 
 public static class ScheduleLocationGrouping
 {
+    private static readonly IReadOnlyDictionary<DateOnly, WeatherCondition> EmptyWeathersByDate = new Dictionary<DateOnly, WeatherCondition>();
+
     public static GroupedSchedules Group(
         ScheduleOutlines? noLocationSchedules,
         LocationGroupedScheduleOutlines locatedSchedules,
@@ -11,7 +13,8 @@ public static class ScheduleLocationGrouping
     {
         var schedulesByLocation = locatedSchedules.Groups.ToDictionary(
             pair => pair.Key,
-            pair => ScheduleSummaryOrdering.Order(pair.Value.Outlines.Select(ToSummary)));
+            pair => ScheduleSummaryOrdering.Order(pair.Value.Outlines.Select(outline =>
+                ScheduleSummary.Create(outline, weathersByLocation.GetValueOrDefault(pair.Key, EmptyWeathersByDate)))));
 
         var registeredNames = weathersByLocation.Keys;
         var unregisteredNames = schedulesByLocation.Keys.Except(registeredNames);
@@ -25,7 +28,7 @@ public static class ScheduleLocationGrouping
             .ToList();
         if (noLocationSchedules is not null)
         {
-            var noLocationList = ScheduleSummaryOrdering.Order(noLocationSchedules.Outlines.Select(ToSummary));
+            var noLocationList = ScheduleSummaryOrdering.Order(noLocationSchedules.Outlines.Select(outline => ScheduleSummary.Create(outline, EmptyWeathersByDate)));
             unregisteredGroups.Insert(0, new UnregisteredLocationSchedules(null, noLocationList));
         }
 
@@ -34,7 +37,4 @@ public static class ScheduleLocationGrouping
 
     private static IEnumerable<LocationName> SortByName(IEnumerable<LocationName> names)
         => names.OrderBy(name => name.Value, StringComparer.Ordinal);
-
-    private static ScheduleSummary ToSummary(ScheduleOutline outline)
-        => new(outline.Title, outline.Period, outline.ScheduleId);
 }
