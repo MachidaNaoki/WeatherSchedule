@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Domain\Domain.csproj" />
+    <ProjectReference Include="..\Application\Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- Windows App SDKの通知(AppNotificationManager)がWindows 10 SDKのTFMを要求する -->
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- namespaceは層ごとに1つ(Infrastructure)にそろえる -->
+    <RootNamespace>Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+</Project>

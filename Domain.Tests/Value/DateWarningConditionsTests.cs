@@ -88,18 +88,75 @@ public class DateWarningConditionsTests
     }
 
     [Fact]
-    public void 天気が取得できない日は条件不成立として扱われる()
+    public void FindWarningReasonは条件に合致した判定日とその日の天気だけを理由に持つ()
     {
         var dateWarningConditions = DateWarningConditions.Create(
-            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 9)), new DateOnly(2026, 12, 9), new ScheduleTimeRange(null, null)),
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 10)), new DateOnly(2026, 12, 10), new ScheduleTimeRange(null, null)),
+            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+            {
+                [new DayOffset(-2)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+                [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+                [new DayOffset(0)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Snow, WeatherCondition.Thunderstorm }),
+            }));
+        var weathersByDate = new Dictionary<DateOnly, WeatherCondition>
+        {
+            [new DateOnly(2026, 12, 8)] = WeatherCondition.Rain,
+            [new DateOnly(2026, 12, 9)] = WeatherCondition.Clear,
+            [new DateOnly(2026, 12, 10)] = WeatherCondition.Thunderstorm,
+        };
+
+        var result = dateWarningConditions.FindWarningReason(weathersByDate);
+
+        var expected = new Dictionary<WarningJudgmentDate, WeatherCondition>
+        {
+            [new WarningJudgmentDate(new DateOnly(2026, 12, 8))] = WeatherCondition.Rain,
+            [new WarningJudgmentDate(new DateOnly(2026, 12, 10))] = WeatherCondition.Thunderstorm,
+        };
+        Assert.NotNull(result);
+        Assert.Equal(expected, result.TriggeredWeathers);
+    }
+
+    [Fact]
+    public void FindWarningReasonは天気が取得できない判定日を理由に含めない()
+    {
+        var dateWarningConditions = DateWarningConditions.Create(
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 10)), new DateOnly(2026, 12, 10), new ScheduleTimeRange(null, null)),
+            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+            {
+                [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+                [new DayOffset(0)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
+            }));
+        var weathersByDate = new Dictionary<DateOnly, WeatherCondition>
+        {
+            [new DateOnly(2026, 12, 10)] = WeatherCondition.Rain,
+        };
+
+        var result = dateWarningConditions.FindWarningReason(weathersByDate);
+
+        var expected = new Dictionary<WarningJudgmentDate, WeatherCondition>
+        {
+            [new WarningJudgmentDate(new DateOnly(2026, 12, 10))] = WeatherCondition.Rain,
+        };
+        Assert.NotNull(result);
+        Assert.Equal(expected, result.TriggeredWeathers);
+    }
+
+    [Fact]
+    public void FindWarningReasonは条件に合致する日が1日も無ければnullを返す()
+    {
+        var dateWarningConditions = DateWarningConditions.Create(
+            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 10)), new DateOnly(2026, 12, 10), new ScheduleTimeRange(null, null)),
             new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
             {
                 [new DayOffset(0)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
             }));
-        var weathersByDate = new Dictionary<DateOnly, WeatherCondition>();
+        var weathersByDate = new Dictionary<DateOnly, WeatherCondition>
+        {
+            [new DateOnly(2026, 12, 10)] = WeatherCondition.Cloudy,
+        };
 
-        var result = dateWarningConditions.IsTriggered(weathersByDate);
+        var result = dateWarningConditions.FindWarningReason(weathersByDate);
 
-        Assert.False(result);
+        Assert.Null(result);
     }
 }

@@ -76,4 +76,26 @@ public class ScheduleRetrievalPeriodTests
             },
             period.Dates);
     }
+
+    [Theory]
+    [InlineData("2026-12-28", "2027-01-03", "2027-01-04")]
+    [InlineData("2026-12-28", "2026-12-28", "2026-12-29")] // 境界値: 開始日と最終日が同じ
+    public void CreateFromDatesに開始日と最終日を渡すと最終日の終わりまでの期間になる(string startDate, string lastDate, string expectedEndDate)
+    {
+        var result = ScheduleRetrievalPeriod.CreateFromDates(DateOnly.Parse(startDate), DateOnly.Parse(lastDate));
+
+        Assert.True(result is ScheduleRetrievalPeriod);
+        var period = result switch { ScheduleRetrievalPeriod value => value, _ => throw new InvalidOperationException() };
+        Assert.Equal(DateOnly.Parse(startDate).ToDateTime(TimeOnly.MinValue), period.Start);
+        Assert.Equal(DateOnly.Parse(expectedEndDate).ToDateTime(TimeOnly.MinValue), period.End);
+    }
+
+    [Fact]
+    public void CreateFromDatesに最終日の翌日を開始日として渡すとStartAfterEndで失敗する()
+    {
+        // 日時に直すと開始と終了が同じになるため、日時で比べる実装では検出できない
+        var result = ScheduleRetrievalPeriod.CreateFromDates(new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 8));
+
+        Assert.True(result is ScheduleRetrievalPeriodStartAfterEnd);
+    }
 }

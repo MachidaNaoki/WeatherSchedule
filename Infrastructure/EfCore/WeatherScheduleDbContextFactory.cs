@@ -11,6 +11,8 @@ public sealed class WeatherScheduleDbContextFactory : IDesignTimeDbContextFactor
         "WeatherSchedule",
         "weatherschedule.db");
 
+    public static string DefaultConnectionString => $"DataSource={DefaultDbPath}";
+
     // SQLiteはファイルは作るがフォルダは作らないため、DBを開く前に呼ぶ。
     public static void EnsureDefaultDbDirectory() =>
         Directory.CreateDirectory(Path.GetDirectoryName(DefaultDbPath)!);
@@ -19,7 +21,7 @@ public sealed class WeatherScheduleDbContextFactory : IDesignTimeDbContextFactor
     {
         EnsureDefaultDbDirectory();
         var optionsBuilder = new DbContextOptionsBuilder<WeatherScheduleDbContext>();
-        optionsBuilder.UseSqlite($"DataSource={DefaultDbPath}");
+        optionsBuilder.UseSqlite(DefaultConnectionString);
         return new WeatherScheduleDbContext(optionsBuilder.Options, TimeProvider.System);
     }
 }
