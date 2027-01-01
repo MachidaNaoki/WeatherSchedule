@@ -14,6 +14,9 @@ public sealed class GoogleCalendarEventAdapter(
     // Google Calendar SDKは失敗を例外(GoogleApiException)で通知する。対象の削除済み(404)・更新済み(412)は業務上起こり得る
     // 想定内の失敗なので、ここ(外部SDKとの境目)でだけcatchして結果の型に変える。集約の読み書きでは、どちらも「他で変更された」として扱う。それ以外の失敗は想定外として、catchせずそのまま通す。
 
+    // LoadAsyncで読んだ予定に、保存済みの警告条件があったか。更新で消す必要があるかの判断に使う。
+    private readonly Dictionary<ScheduleIdentity, bool> hasStoredWarningConditions = [];
+
     public async Task<IReadOnlyList<ScheduleReadModel>> ListAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default)
     {
         var items = await listApi.ListAsync(period.Start, period.End, cancellationToken);
@@ -59,13 +62,15 @@ public sealed class GoogleCalendarEventAdapter(
             return new ScheduleLoadChangedByOthers();
         }
 
+        var warningConditions = ToWarningConditions(calendarEvent);
+        hasStoredWarningConditions[identity] = warningConditions is not null;
         return new Schedule(
             ToIdentity(calendarEvent),
             ToTitle(calendarEvent),
             ToPeriod(calendarEvent),
             ToLocation(calendarEvent),
             ToDescription(calendarEvent),
-            ToWarningConditions(calendarEvent));
+            warningConditions);
     }
 
     public async Task AddAsync(Schedule schedule)
@@ -78,8 +83,23 @@ public sealed class GoogleCalendarEventAdapter(
 
     private async Task<ScheduleSaveResult> UpdateAsync(Schedule schedule)
     {
+        if (!hasStoredWarningConditions.TryGetValue(schedule.Identity!, out var hadWarningConditions))
+        {
+            throw new InvalidOperationException("LoadAsyncで読み込んでいない予定は更新できません。");
+        }
+
         var calendarEvent = ToEvent(schedule);
         calendarEvent.ETag = schedule.Identity!.ETag;
+        // 更新では送らなかった項目が元のまま残るため、警告条件を外した場合はキーをnullにして送り、保存済みの警告条件を消す。
+        // 元々無いキーをnullで送ると400(Required)で拒否されるため、保存済みの場合だけ送る。
+        if (hadWarningConditions && schedule.WarningConditions is null)
+        {
+            calendarEvent.ExtendedProperties = new Event.ExtendedPropertiesData
+            {
+                Private__ = new Dictionary<string, string> { [WarningConditionsPropertyKey] = null! },
+            };
+        }
+
         try
         {
             await writeApi.UpdateAsync(calendarEvent, schedule.Identity.Id.Value);

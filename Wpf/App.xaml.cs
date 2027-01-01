@@ -129,7 +129,8 @@ public partial class App : System.Windows.Application
         services.AddTransient<IGoogleCalendarRawEventListApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
         services.AddTransient<IGoogleCalendarRawEventGetApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
         services.AddTransient<IGoogleCalendarRawEventWriteApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
-        services.AddTransient<GoogleCalendarEventAdapter>();
+        // 読み込んだ予定の状態を覚えて更新時に使うため、UseCaseの実行1回(Scope)につき1つにする
+        services.AddScoped<GoogleCalendarEventAdapter>();
         services.AddTransient<IScheduleListQueryRepository>(provider => provider.GetRequiredService<GoogleCalendarEventAdapter>());
         services.AddTransient<IScheduleDetailQueryRepository>(provider => provider.GetRequiredService<GoogleCalendarEventAdapter>());
         services.AddTransient<IScheduleRepository>(provider => provider.GetRequiredService<GoogleCalendarEventAdapter>());

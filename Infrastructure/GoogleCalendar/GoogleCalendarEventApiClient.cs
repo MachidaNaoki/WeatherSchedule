@@ -32,8 +32,11 @@ public sealed class GoogleCalendarEventApiClient(GoogleAuthenticatedSession sess
 
     public async Task<Event> UpdateAsync(Event body, string id)
     {
+        // Events.Update(PUT)は予定全体を置き換え、bodyに無い項目(参加者・通知・色等)を消してしまうため、渡した項目だけを変えるPatchを使う。
+        body.Start = ToPatchEventDateTime(body.Start);
+        body.End = ToPatchEventDateTime(body.End);
         var service = await CreateServiceAsync();
-        return await service.Events.Update(body, "primary", id).ExecuteAsync();
+        return await service.Events.Patch(body, "primary", id).ExecuteAsync();
     }
 
     public async Task DeleteAsync(string id, string eTag)
@@ -43,6 +46,9 @@ public sealed class GoogleCalendarEventApiClient(GoogleAuthenticatedSession sess
         request.ModifyRequest = httpRequest => httpRequest.Headers.TryAddWithoutValidation("If-Match", eTag);
         await request.ExecuteAsync();
     }
+
+    private static EventDateTime? ToPatchEventDateTime(EventDateTime? source)
+        => source is null ? null : new GoogleCalendarPatchEventDateTime(source);
 
     private async Task<CalendarService> CreateServiceAsync(CancellationToken cancellationToken = default)
     {
