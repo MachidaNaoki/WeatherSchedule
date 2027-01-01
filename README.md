@@ -132,7 +132,7 @@ flowchart TB
 
 ### プロジェクトの分け方
 
-どの版でも使う共通のプロジェクトと、版ごとのプロジェクト(`.GoogleCalendar`・`.Local` が付くもの)に分けています。参照は「版 → 共通」の向きだけで、版どうしは参照しません。図の各層とは、次のように対応します。
+どの版でも使う共通のプロジェクトと、版ごとのプロジェクト(`.GoogleCalendar`・`.Local` が付くもの)に分け、それぞれ `Shared`・`GoogleCalendar`・`Local` フォルダに置いています。テストは、それぞれの中の `Tests` フォルダにまとめています。参照は「版 → 共通」の向きだけで、版どうしは参照しません。図の各層とは、次のように対応します。
 
 | 図の層 | 共通 | Google カレンダー版 | ローカル版 |
 |---|---|---|---|
@@ -232,7 +232,7 @@ dotnet build WeatherSchedule.slnx
 
 ### ローカル版を使う
 
-`Desktop.Local\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動します。事前の設定もログインも要りません。
+`Local\Desktop.Local\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動します。事前の設定もログインも要りません。
 
 データベース(`weatherschedule.db`)は、`%LOCALAPPDATA%\WeatherSchedule.Local\` フォルダに、初回起動時に自動で作られます。
 
@@ -246,7 +246,7 @@ Google の OAuth 審査を受けていないため、自分で Google Cloud の 
 4. ダウンロードした JSON を `client_secret.json` という名前で、`%LOCALAPPDATA%\WeatherSchedule\` フォルダに置く(フォルダが無ければ作る)
    - 例: `C:\Users\<ユーザー名>\AppData\Local\WeatherSchedule\client_secret.json`
    - データベース(`weatherschedule.db`)も同じフォルダに、初回起動時に自動で作られる
-5. `Desktop.GoogleCalendar\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動する。初回はブラウザが開くので、Google アカウントでログインしてカレンダーへのアクセスを許可する
+5. `GoogleCalendar\Desktop.GoogleCalendar\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動する。初回はブラウザが開くので、Google アカウントでログインしてカレンダーへのアクセスを許可する
 
 ### 警告通知バッチを使う
 
@@ -254,8 +254,8 @@ Google の OAuth 審査を受けていないため、自分で Google Cloud の 
 
 バッチの `WeatherSchedule.Batch.exe` は、次のフォルダにできます。
 
-- Google カレンダー版: `Batch.GoogleCalendar\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
-- ローカル版: `Batch.Local\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
+- Google カレンダー版: `GoogleCalendar\Batch.GoogleCalendar\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
+- ローカル版: `Local\Batch.Local\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
 
 照合する期間の開始日と最終日を `yyyy-MM-dd` で指定します。最終日も期間に含みます。
 
