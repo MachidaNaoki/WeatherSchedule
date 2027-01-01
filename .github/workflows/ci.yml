@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Restore
+        run: dotnet restore WeatherSchedule.slnx
+
+      - name: Build
+        run: dotnet build WeatherSchedule.slnx --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test WeatherSchedule.slnx --no-build --configuration Release

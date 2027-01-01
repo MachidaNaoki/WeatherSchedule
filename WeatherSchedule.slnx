@@ -1,0 +1,16 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Application.Tests/Application.Tests.csproj" />
+  <Project Path="Application/Application.csproj" />
+  <Project Path="Domain.Tests/Domain.Tests.csproj" />
+  <Project Path="Domain/Domain.csproj" />
+  <Project Path="Infrastructure.Tests/Infrastructure.Tests.csproj" />
+  <Project Path="Infrastructure/Infrastructure.csproj" />
+  <Project Path="Presentation.Tests/Presentation.Tests.csproj" />
+  <Project Path="Presentation/Presentation.csproj" />
+  <Project Path="Wpf/Wpf.csproj" />
+</Solution>

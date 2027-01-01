@@ -1,0 +1,8 @@
+<UserControl x:Class="Wpf.Views.WeatherDataAttributionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 天気データの出典。Open-Meteoのライセンスで、データを表示する場所の近くにリンクを置くことが求められている -->
+    <TextBlock FontSize="11">
+        <Hyperlink NavigateUri="https://open-meteo.com/" RequestNavigate="OnRequestNavigate">Weather data by Open-Meteo.com</Hyperlink>
+    </TextBlock>
+</UserControl>

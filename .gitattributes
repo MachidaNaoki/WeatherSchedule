@@ -1,0 +1,16 @@
+# 改行コードを各自のgit設定(core.autocrlf)に依存させない。
+# リポジトリ内はLF、作業ツリーはWindows前提のためCRLFにそろえる。
+* text=auto eol=crlf
+
+*.cs     text diff=csharp
+*.xaml   text
+*.csproj text
+*.slnx   text
+*.props  text
+*.json   text
+*.md     text
+*.yml    text
+*.svg    text
+
+*.png binary
+*.ico binary

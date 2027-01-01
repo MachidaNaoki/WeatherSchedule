@@ -1,0 +1,46 @@
+<Window x:Class="Wpf.Views.LocationMasterListWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        mc:Ignorable="d"
+        Title="場所管理" Height="450" Width="400" WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBox Width="200" Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"/>
+            <Button Content="検索" Margin="4,0,0,0" Command="{Binding SearchButtonClickedCommand}"/>
+            <Button Content="追加" Margin="4,0,0,0" Command="{Binding AddButtonClickedCommand}"/>
+            <Button Content="更新" Margin="4,0,0,0" Command="{Binding UpdateButtonClickedCommand}"/>
+            <Button Content="削除" Margin="4,0,0,0" Command="{Binding DeleteButtonClickedCommand}"/>
+        </StackPanel>
+        <ListView ItemsSource="{Binding LocationMasters}"
+          SelectedItem="{Binding SelectedLocationMaster}">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="場所名" Width="160" DisplayMemberBinding="{Binding Name}"/>
+
+                    <GridViewColumn Header="緯度" Width="90">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Latitude}" TextAlignment="Right" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+
+                    <GridViewColumn Header="経度" Width="90">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Longitude}" TextAlignment="Right" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>

@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- 共用体のswitch式の網羅漏れをエラーにする。switch文は.editorconfigのSDU0001で検査する。 -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);CS8509</WarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
