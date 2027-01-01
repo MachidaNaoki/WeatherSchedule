@@ -7,38 +7,49 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Batch;
 
 // 天気警告バッチの組み立てと実行
-// 想定外の例外はcatchせず、プロセスを異常終了させてWindowsのイベントログに残す
+// 想定外の例外は一番外側のRunAsyncだけで受け止める
 public static class BatchRunner
 {
     private enum ExitCode
     {
         Succeeded = 0,
-        // 1は一般的な失敗を表す値として使われることが多いため、想定内の失敗には使わない
+        // 1は一般的な失敗を表す値として使われることが多いため、想定外のエラーに使い、想定内の失敗には使わない
+        UnexpectedError = 1,
         InvalidArguments = 2,
         NotLoggedIn = 3,
     }
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args)
     {
-        ScheduleRetrievalPeriod? period = null;
-        switch (BatchArgumentsParser.Parse(args))
+        try
         {
-            case ScheduleRetrievalPeriod parsed:
-                period = parsed;
-                break;
-            case InvalidBatchArguments:
-                return (int)ExitCode.InvalidArguments;
-        }
-        period = period ?? throw new UnreachableException();
+            ScheduleRetrievalPeriod? period = null;
+            switch (BatchArgumentsParser.Parse(args))
+            {
+                case ScheduleRetrievalPeriod parsed:
+                    period = parsed;
+                    break;
+                case InvalidBatchArguments:
+                    Console.Error.WriteLine("引数が正しくありません。開始日と最終日をyyyy-MM-ddの形式で指定してください");
+                    Console.Error.WriteLine("使い方: WeatherSchedule.Batch.exe 開始日 最終日");
+                    return (int)ExitCode.InvalidArguments;
+            }
+            period = period ?? throw new UnreachableException();
 
-        switch (await RunBatchAsync(period))
-        {
-            case WeatherWarningBatchCompleted:
-                return (int)ExitCode.Succeeded;
-            case WeatherWarningBatchNotLoggedIn:
-                return (int)ExitCode.NotLoggedIn;
+            switch (await RunBatchAsync(period))
+            {
+                case WeatherWarningBatchCompleted:
+                    return (int)ExitCode.Succeeded;
+                case WeatherWarningBatchNotLoggedIn:
+                    return (int)ExitCode.NotLoggedIn;
+            }
+            throw new UnreachableException();
         }
-        throw new UnreachableException();
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(BatchOutputFormatter.FormatUnexpectedError(exception));
+            return (int)ExitCode.UnexpectedError;
+        }
     }
 
     private static async Task<WeatherWarningBatchResult> RunBatchAsync(ScheduleRetrievalPeriod period)
@@ -49,16 +60,14 @@ public static class BatchRunner
         WeatherScheduleDbContextFactory.EnsureDefaultDbDirectory();
         await scope.ServiceProvider.GetRequiredService<WeatherScheduleDbContext>().Database.MigrateAsync();
 
-        // 未ログインのままカレンダーを取得すると、認証のためにブラウザが開いて待ち続けるため、先に確かめる
-        var isLoggedInUseCase = scope.ServiceProvider.GetRequiredService<IsLoggedInUseCase>();
-        if (!await isLoggedInUseCase.ExecuteAsync(CancellationToken.None))
-        {
-            return new WeatherWarningBatchNotLoggedIn();
-        }
-
         using var notificationRegistration = new WindowsAppNotificationRegistration();
-        await scope.ServiceProvider.GetRequiredService<NotifyWeatherWarningsUseCase>().ExecuteAsync(period);
-        return new WeatherWarningBatchCompleted();
+        var batch = new WeatherWarningBatch(
+            scope.ServiceProvider.GetRequiredService<IsLoggedInUseCase>(),
+            scope.ServiceProvider.GetRequiredService<GetWeatherWarningTargetsUseCase>(),
+            scope.ServiceProvider.GetRequiredService<NotifyWeatherWarningsUseCase>(),
+            Console.Out,
+            Console.Error);
+        return await batch.ExecuteAsync(period);
     }
 
     private static ServiceProvider BuildServiceProvider()
@@ -72,16 +81,9 @@ public static class BatchRunner
         services.AddTransient<IScheduleWarningSourceQueryRepository, GoogleCalendarScheduleWarningSourceAdapter>();
         services.AddTransient<IWeatherWarningNotifier, WindowsAppNotificationWeatherWarningNotifier>();
         services.AddTransient<IsLoggedInUseCase>();
+        services.AddTransient<GetWeatherWarningTargetsUseCase>();
         services.AddTransient<NotifyWeatherWarningsUseCase>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 }
-
-// 最後まで進んだ。警告する予定が無かった場合も含む
-public sealed record WeatherWarningBatchCompleted;
-
-// 未ログインのため、予定を取得せずに終えた
-public sealed record WeatherWarningBatchNotLoggedIn;
-
-public union WeatherWarningBatchResult(WeatherWarningBatchCompleted, WeatherWarningBatchNotLoggedIn);

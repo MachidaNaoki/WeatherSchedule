@@ -3,54 +3,36 @@ using Domain;
 namespace Application;
 
 public sealed class NotifyWeatherWarningsUseCase(
-    IScheduleWarningSourceQueryRepository scheduleWarningSourceQueryRepository,
-    IRegisteredLocationCoordinatesQueryRepository registeredLocationCoordinatesQueryRepository,
     IWeatherQueryRepository weatherQueryRepository,
     IWeatherWarningNotifier notifier)
 {
-    public async Task ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default)
+    public async Task<NotifyWeatherWarningsResult> ExecuteAsync(WeatherWarningTargets targets, CancellationToken cancellationToken = default)
     {
-        var items = await scheduleWarningSourceQueryRepository.ListAsync(period, cancellationToken);
-        var targets = ScheduleWarningTargetAssembler.Assemble(items);
-        if (targets.Groups.Count == 0)
-        {
-            return;
-        }
-
-        // 未登録の場所は天気が取れないため、ここで対象から外れる
-        var registeredLocations = await registeredLocationCoordinatesQueryRepository.GetRegisteredCoordinatesAsync(
-            targets.Groups.Keys.ToHashSet(), cancellationToken);
-        if (registeredLocations.Count == 0)
-        {
-            return;
-        }
-
-        var weathersByLocation = await FetchWeathersAsync(targets, registeredLocations, cancellationToken);
+        var weathersByLocation = await FetchWeathersAsync(targets, cancellationToken);
         var notifications = weathersByLocation
-            .SelectMany(pair => targets.Groups[pair.Key].Targets
+            .SelectMany(pair => targets.Schedules.Groups[pair.Key].Targets
                 .Select(target => ToNotification(pair.Key, target, pair.Value)))
             .OfType<WeatherWarningNotification>()
             .ToList();
         if (notifications.Count == 0)
         {
-            return;
+            return new NoWeatherWarnings();
         }
 
         await notifier.NotifyAsync(notifications, cancellationToken);
+        return new WeatherWarningsNotified();
     }
 
     private async Task<IReadOnlyDictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>>> FetchWeathersAsync(
-        LocationGroupedScheduleWarningTargets targets,
-        IReadOnlyDictionary<LocationName, GeoCoordinate> registeredLocations,
-        CancellationToken cancellationToken)
+        WeatherWarningTargets targets, CancellationToken cancellationToken)
     {
-        var datesByLocation = targets.WarningDatesByLocation.ToDictionary(
+        var datesByLocation = targets.Schedules.WarningDatesByLocation.ToDictionary(
             pair => pair.Key,
             pair => (IReadOnlySet<DateOnly>)pair.Value.Select(date => date.Value).ToHashSet());
-        var datesByCoordinate = CoordinateDatesResolver.ResolveByCoordinate(registeredLocations, datesByLocation);
+        var datesByCoordinate = CoordinateDatesResolver.ResolveByCoordinate(targets.Coordinates, datesByLocation);
         var weathersByCoordinate = await weatherQueryRepository.GetDailyForecastAsync(datesByCoordinate, cancellationToken);
 
-        return LocationWeatherResolver.ResolveByLocation(registeredLocations, weathersByCoordinate);
+        return LocationWeatherResolver.ResolveByLocation(targets.Coordinates, weathersByCoordinate);
     }
 
     // 警告条件に合致した日が無い予定は通知しないため、nullを返す
@@ -60,3 +42,11 @@ public sealed class NotifyWeatherWarningsUseCase(
             ? new WeatherWarningNotification(target.Title, target.Period, location, reason)
             : null;
 }
+
+// 警告条件に合致した予定を通知した
+public sealed record WeatherWarningsNotified;
+
+// 警告条件に合致した予定が無く、通知しなかった
+public sealed record NoWeatherWarnings;
+
+public union NotifyWeatherWarningsResult(WeatherWarningsNotified, NoWeatherWarnings);

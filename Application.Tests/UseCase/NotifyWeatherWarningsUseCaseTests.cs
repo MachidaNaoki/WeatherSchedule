@@ -9,40 +9,24 @@ public class NotifyWeatherWarningsUseCaseTests
 {
     private static readonly GeoCoordinate TokyoCoordinate = new(35.681236m, 139.767125m);
     private static readonly GeoCoordinate OsakaCoordinate = new(34.702485m, 135.495951m);
-    private static readonly ScheduleRetrievalPeriod Period = new(new DateTime(2026, 12, 1), new DateTime(2026, 12, 31));
 
     private static SchedulePeriod CreatePeriod(DateOnly startDate)
         => new(new ScheduleStartDate(startDate), startDate, new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
 
-    private static WeatherWarningConditions CreateConditions(params (int Offset, WeatherCondition Weather)[] conditions)
-        => new(conditions.ToDictionary(
+    private static ScheduleWarningTarget CreateTarget(string title, DateOnly startDate, params (int Offset, WeatherCondition Weather)[] conditions)
+    {
+        var period = CreatePeriod(startDate);
+        var warningConditions = new WeatherWarningConditions(conditions.ToDictionary(
             condition => new DayOffset(condition.Offset),
             condition => new WarningConditionSet(new[] { condition.Weather })));
+        return new(new ScheduleTitle(title), period, DateWarningConditions.Create(period, warningConditions));
+    }
 
-    private static ScheduleWarningSource CreateData(string title, string? location, DateOnly startDate, WeatherWarningConditions? warningConditions)
+    private static WeatherWarningTargets CreateTargets(params (string Location, GeoCoordinate Coordinate, ScheduleWarningTarget[] Targets)[] groups)
         => new(
-            new ScheduleTitle(title),
-            CreatePeriod(startDate),
-            location is null ? null : new LocationName(location),
-            warningConditions);
-
-    private static Mock<IScheduleWarningSourceQueryRepository> CreateScheduleSourceMock(params ScheduleWarningSource[] items)
-    {
-        var mock = new Mock<IScheduleWarningSourceQueryRepository>();
-        mock.Setup(l => l.ListAsync(It.IsAny<ScheduleRetrievalPeriod>(), It.IsAny<CancellationToken>())).ReturnsAsync(items);
-        return mock;
-    }
-
-    // 位置情報マスタに登録済みの地点(場所名と座標)を渡し、問い合わせられた場所名のうち登録済みのものだけを返すようにする。
-    private static Mock<IRegisteredLocationCoordinatesQueryRepository> CreateCoordinatesMock(params (string Name, GeoCoordinate Coordinate)[] registered)
-    {
-        var mock = new Mock<IRegisteredLocationCoordinatesQueryRepository>();
-        mock.Setup(r => r.GetRegisteredCoordinatesAsync(It.IsAny<IReadOnlySet<LocationName>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlySet<LocationName> names, CancellationToken _) => registered
-                .Where(location => names.Contains(new LocationName(location.Name)))
-                .ToDictionary(location => new LocationName(location.Name), location => location.Coordinate));
-        return mock;
-    }
+            new LocationGroupedScheduleWarningTargets(groups.ToDictionary(
+                group => new LocationName(group.Location), group => new ScheduleWarningTargets(group.Targets))),
+            groups.ToDictionary(group => new LocationName(group.Location), group => group.Coordinate));
 
     // 問い合わせられた座標のうち、天気を渡した座標の天気だけを返すようにする。
     private static Mock<IWeatherQueryRepository> CreateWeatherMock(params (GeoCoordinate Coordinate, Dictionary<DateOnly, WeatherCondition> Weathers)[] weathers)
@@ -55,23 +39,19 @@ public class NotifyWeatherWarningsUseCaseTests
         return mock;
     }
 
-    private static NotifyWeatherWarningsUseCase CreateUseCase(
-        Mock<IScheduleWarningSourceQueryRepository> scheduleSourceMock,
-        Mock<IRegisteredLocationCoordinatesQueryRepository> coordinatesMock,
-        Mock<IWeatherQueryRepository> weatherMock,
-        Mock<IWeatherWarningNotifier> notifierMock)
-        => new(scheduleSourceMock.Object, coordinatesMock.Object, weatherMock.Object, notifierMock.Object);
-
     [Fact]
-    public async Task 警告条件に合致した予定だけがタイトルと期間と場所と警告理由とともにまとめて通知される()
+    public async Task 警告条件に合致した予定だけがタイトルと期間と場所と警告理由とともにまとめて通知され通知したことが返される()
     {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            // 合致する: 前日(12/7)が雨
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((-1, WeatherCondition.Rain))),
-            // 合致しない: 当日(12/8)は晴れ
-            CreateData("会議B", "東京", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Snow))),
+        var targets = CreateTargets(
+            ("東京", TokyoCoordinate,
+            [
+                // 合致する: 前日(12/7)が雨
+                CreateTarget("会議A", new DateOnly(2026, 12, 8), (-1, WeatherCondition.Rain)),
+                // 合致しない: 当日(12/8)は晴れ
+                CreateTarget("会議B", new DateOnly(2026, 12, 8), (0, WeatherCondition.Snow)),
+            ]),
             // 合致する: 当日(12/10)が雪
-            CreateData("会議C", "大阪", new DateOnly(2026, 12, 10), CreateConditions((0, WeatherCondition.Snow))));
+            ("大阪", OsakaCoordinate, [CreateTarget("会議C", new DateOnly(2026, 12, 10), (0, WeatherCondition.Snow))]));
         var weatherMock = CreateWeatherMock(
             (TokyoCoordinate, new Dictionary<DateOnly, WeatherCondition>
             {
@@ -84,10 +64,9 @@ public class NotifyWeatherWarningsUseCaseTests
         notifierMock.Setup(n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), It.IsAny<CancellationToken>()))
             .Callback((IReadOnlyList<WeatherWarningNotification> notifications, CancellationToken _) => notified = notifications)
             .Returns(Task.CompletedTask);
-        var useCase = CreateUseCase(
-            scheduleSourceMock, CreateCoordinatesMock(("東京", TokyoCoordinate), ("大阪", OsakaCoordinate)), weatherMock, notifierMock);
+        var useCase = new NotifyWeatherWarningsUseCase(weatherMock.Object, notifierMock.Object);
 
-        await useCase.ExecuteAsync(Period);
+        var result = await useCase.ExecuteAsync(targets);
 
         notifierMock.Verify(n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), It.IsAny<CancellationToken>()), Times.Once());
         Assert.NotNull(notified);
@@ -104,36 +83,35 @@ public class NotifyWeatherWarningsUseCaseTests
         Assert.Equal(
             new Dictionary<WarningJudgmentDate, WeatherCondition> { [new WarningJudgmentDate(new DateOnly(2026, 12, 10))] = WeatherCondition.Snow },
             osaka.Reason.TriggeredWeathers);
+        Assert.True(result is WeatherWarningsNotified);
     }
 
     [Fact]
-    public async Task 指定した期間が予定一覧の取得にそのまま渡される()
+    public async Task 警告条件に合致した予定が無い場合は通知せず警告なしを返す()
     {
-        var scheduleSourceMock = CreateScheduleSourceMock();
-        var useCase = CreateUseCase(scheduleSourceMock, CreateCoordinatesMock(), CreateWeatherMock(), new Mock<IWeatherWarningNotifier>());
+        var targets = CreateTargets(("東京", TokyoCoordinate, [CreateTarget("会議A", new DateOnly(2026, 12, 8), (0, WeatherCondition.Rain))]));
+        var weatherMock = CreateWeatherMock(
+            (TokyoCoordinate, new Dictionary<DateOnly, WeatherCondition> { [new DateOnly(2026, 12, 8)] = WeatherCondition.Clear }));
+        var notifierMock = new Mock<IWeatherWarningNotifier>();
+        var useCase = new NotifyWeatherWarningsUseCase(weatherMock.Object, notifierMock.Object);
 
-        await useCase.ExecuteAsync(Period);
+        var result = await useCase.ExecuteAsync(targets);
 
-        scheduleSourceMock.Verify(l => l.ListAsync(Period, It.IsAny<CancellationToken>()), Times.Once());
+        Assert.True(result is NoWeatherWarnings);
+        notifierMock.Verify(n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]
-    public async Task 天気取得には予定の判定日だけが登録済みの場所の座標ごとにまとめて渡される()
+    public async Task 天気取得には予定の判定日だけが座標ごとにまとめて渡される()
     {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((-1, WeatherCondition.Rain), (0, WeatherCondition.Rain))),
+        var targets = CreateTargets(
+            ("東京", TokyoCoordinate, [CreateTarget("会議A", new DateOnly(2026, 12, 8), (-1, WeatherCondition.Rain), (0, WeatherCondition.Rain))]),
             // 東京と同じ座標の別名。判定日は同じ座標にまとめられる
-            CreateData("会議B", "東京駅", new DateOnly(2026, 12, 20), CreateConditions((0, WeatherCondition.Rain))),
-            // 未登録の場所は天気を取得しない
-            CreateData("会議C", "名古屋", new DateOnly(2026, 12, 15), CreateConditions((0, WeatherCondition.Rain))));
+            ("東京駅", TokyoCoordinate, [CreateTarget("会議B", new DateOnly(2026, 12, 20), (0, WeatherCondition.Rain))]));
         var weatherMock = CreateWeatherMock();
-        var useCase = CreateUseCase(
-            scheduleSourceMock,
-            CreateCoordinatesMock(("東京", TokyoCoordinate), ("東京駅", TokyoCoordinate)),
-            weatherMock,
-            new Mock<IWeatherWarningNotifier>());
+        var useCase = new NotifyWeatherWarningsUseCase(weatherMock.Object, new Mock<IWeatherWarningNotifier>().Object);
 
-        await useCase.ExecuteAsync(Period);
+        await useCase.ExecuteAsync(targets);
 
         weatherMock.Verify(w => w.GetDailyForecastAsync(
             It.Is<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(datesByCoordinate =>
@@ -143,113 +121,14 @@ public class NotifyWeatherWarningsUseCaseTests
     }
 
     [Fact]
-    public async Task 未登録の場所の予定は警告条件に合致する天気でも通知されない()
-    {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))),
-            CreateData("会議B", "大阪", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))));
-        var rain = new Dictionary<DateOnly, WeatherCondition> { [new DateOnly(2026, 12, 8)] = WeatherCondition.Rain };
-        var notifierMock = new Mock<IWeatherWarningNotifier>();
-        var useCase = CreateUseCase(
-            scheduleSourceMock,
-            CreateCoordinatesMock(("東京", TokyoCoordinate)),
-            CreateWeatherMock((TokyoCoordinate, rain), (OsakaCoordinate, rain)),
-            notifierMock);
-
-        await useCase.ExecuteAsync(Period);
-
-        notifierMock.Verify(n => n.NotifyAsync(
-            It.Is<IReadOnlyList<WeatherWarningNotification>>(notifications =>
-                notifications.Count == 1 && notifications[0].Location == new LocationName("東京")),
-            It.IsAny<CancellationToken>()), Times.Once());
-    }
-
-    [Fact]
-    public async Task 警告条件に合致した予定が無い場合は通知しない()
-    {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))));
-        var notifierMock = new Mock<IWeatherWarningNotifier>();
-        var useCase = CreateUseCase(
-            scheduleSourceMock,
-            CreateCoordinatesMock(("東京", TokyoCoordinate)),
-            CreateWeatherMock((TokyoCoordinate, new Dictionary<DateOnly, WeatherCondition> { [new DateOnly(2026, 12, 8)] = WeatherCondition.Clear })),
-            notifierMock);
-
-        await useCase.ExecuteAsync(Period);
-
-        notifierMock.Verify(n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), It.IsAny<CancellationToken>()), Times.Never());
-    }
-
-    [Fact]
-    public async Task 場所と警告条件の両方がある予定が無い場合は座標と天気を取得せず通知もしない()
-    {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            // 場所だけで絞ると対象になってしまう予定
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), null));
-        var coordinatesMock = CreateCoordinatesMock(("東京", TokyoCoordinate));
-        var weatherMock = CreateWeatherMock();
-        var notifierMock = new Mock<IWeatherWarningNotifier>();
-        var useCase = CreateUseCase(scheduleSourceMock, coordinatesMock, weatherMock, notifierMock);
-
-        await useCase.ExecuteAsync(Period);
-
-        coordinatesMock.Verify(r => r.GetRegisteredCoordinatesAsync(It.IsAny<IReadOnlySet<LocationName>>(), It.IsAny<CancellationToken>()), Times.Never());
-        weatherMock.Verify(w => w.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), It.IsAny<CancellationToken>()), Times.Never());
-        notifierMock.Verify(n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), It.IsAny<CancellationToken>()), Times.Never());
-    }
-
-    [Fact]
-    public async Task 場所が全て未登録の場合は天気を取得せず通知もしない()
-    {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "大阪", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))));
-        var weatherMock = CreateWeatherMock();
-        var notifierMock = new Mock<IWeatherWarningNotifier>();
-        var useCase = CreateUseCase(scheduleSourceMock, CreateCoordinatesMock(("東京", TokyoCoordinate)), weatherMock, notifierMock);
-
-        await useCase.ExecuteAsync(Period);
-
-        weatherMock.Verify(w => w.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), It.IsAny<CancellationToken>()), Times.Never());
-        notifierMock.Verify(n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), It.IsAny<CancellationToken>()), Times.Never());
-    }
-
-    [Fact]
-    public async Task 渡されたCancellationTokenが予定一覧の取得に渡される()
-    {
-        var scheduleSourceMock = CreateScheduleSourceMock();
-        var useCase = CreateUseCase(scheduleSourceMock, CreateCoordinatesMock(), CreateWeatherMock(), new Mock<IWeatherWarningNotifier>());
-        using var cancellationTokenSource = new CancellationTokenSource();
-
-        await useCase.ExecuteAsync(Period, cancellationTokenSource.Token);
-
-        scheduleSourceMock.Verify(l => l.ListAsync(Period, cancellationTokenSource.Token), Times.Once());
-    }
-
-    [Fact]
-    public async Task 渡されたCancellationTokenが登録地点の座標の取得に渡される()
-    {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))));
-        var coordinatesMock = CreateCoordinatesMock(("東京", TokyoCoordinate));
-        var useCase = CreateUseCase(scheduleSourceMock, coordinatesMock, CreateWeatherMock(), new Mock<IWeatherWarningNotifier>());
-        using var cancellationTokenSource = new CancellationTokenSource();
-
-        await useCase.ExecuteAsync(Period, cancellationTokenSource.Token);
-
-        coordinatesMock.Verify(r => r.GetRegisteredCoordinatesAsync(It.IsAny<IReadOnlySet<LocationName>>(), cancellationTokenSource.Token), Times.Once());
-    }
-
-    [Fact]
     public async Task 渡されたCancellationTokenが天気の取得に渡される()
     {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))));
+        var targets = CreateTargets(("東京", TokyoCoordinate, [CreateTarget("会議A", new DateOnly(2026, 12, 8), (0, WeatherCondition.Rain))]));
         var weatherMock = CreateWeatherMock();
-        var useCase = CreateUseCase(scheduleSourceMock, CreateCoordinatesMock(("東京", TokyoCoordinate)), weatherMock, new Mock<IWeatherWarningNotifier>());
+        var useCase = new NotifyWeatherWarningsUseCase(weatherMock.Object, new Mock<IWeatherWarningNotifier>().Object);
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        await useCase.ExecuteAsync(Period, cancellationTokenSource.Token);
+        await useCase.ExecuteAsync(targets, cancellationTokenSource.Token);
 
         weatherMock.Verify(
             w => w.GetDailyForecastAsync(It.IsAny<IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>>>(), cancellationTokenSource.Token),
@@ -259,17 +138,14 @@ public class NotifyWeatherWarningsUseCaseTests
     [Fact]
     public async Task 渡されたCancellationTokenが通知に渡される()
     {
-        var scheduleSourceMock = CreateScheduleSourceMock(
-            CreateData("会議A", "東京", new DateOnly(2026, 12, 8), CreateConditions((0, WeatherCondition.Rain))));
+        var targets = CreateTargets(("東京", TokyoCoordinate, [CreateTarget("会議A", new DateOnly(2026, 12, 8), (0, WeatherCondition.Rain))]));
+        var weatherMock = CreateWeatherMock(
+            (TokyoCoordinate, new Dictionary<DateOnly, WeatherCondition> { [new DateOnly(2026, 12, 8)] = WeatherCondition.Rain }));
         var notifierMock = new Mock<IWeatherWarningNotifier>();
-        var useCase = CreateUseCase(
-            scheduleSourceMock,
-            CreateCoordinatesMock(("東京", TokyoCoordinate)),
-            CreateWeatherMock((TokyoCoordinate, new Dictionary<DateOnly, WeatherCondition> { [new DateOnly(2026, 12, 8)] = WeatherCondition.Rain })),
-            notifierMock);
+        var useCase = new NotifyWeatherWarningsUseCase(weatherMock.Object, notifierMock.Object);
         using var cancellationTokenSource = new CancellationTokenSource();
 
-        await useCase.ExecuteAsync(Period, cancellationTokenSource.Token);
+        await useCase.ExecuteAsync(targets, cancellationTokenSource.Token);
 
         notifierMock.Verify(
             n => n.NotifyAsync(It.IsAny<IReadOnlyList<WeatherWarningNotification>>(), cancellationTokenSource.Token),
