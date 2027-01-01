@@ -9,6 +9,7 @@ using Infrastructure;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Presentation;
 using Wpf.Views;
 
@@ -16,14 +17,16 @@ namespace Wpf;
 
 public partial class App : System.Windows.Application
 {
+    private readonly ILoggerFactory loggerFactory = DeveloperLoggerFactory.Create(DeveloperLoggerFactory.DefaultLogDirectory, "WeatherSchedule");
     private ServiceProvider? serviceProvider;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
+        loggerFactory.CreateLogger<App>().LogInformation("アプリを開始しました");
 
-        serviceProvider = BuildServiceProvider();
+        serviceProvider = BuildServiceProvider(loggerFactory);
 
         if (!InitializeDatabase(serviceProvider.GetRequiredService<IDbContextFactory<WeatherScheduleDbContext>>()))
         {
@@ -48,11 +51,19 @@ public partial class App : System.Windows.Application
         await ShowCalendarWindowAsync();
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        base.OnExit(e);
+        loggerFactory.CreateLogger<App>().LogInformation("アプリを終了しました");
+        loggerFactory.Dispose();
+    }
+
     // 画面を開く際の初期ロード等で誰もcatchしなかった例外をここで一括して受け止め、
     // 例外の区分に応じた固定の文言をメッセージボックスで通知する。例外は画面生成(ShowDialog/Show)より前に発生するため、その画面は開かれない。
-    // 例外メッセージはユーザーに見せない(英語や内部情報を含むため)。ログは将来の計画として、今は記録せず捨てる。
+    // 例外メッセージはユーザーに見せない(英語や内部情報を含むため)。原因を後から調べられるよう、例外の内容は開発者用のログに残す。
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        loggerFactory.CreateLogger<App>().LogError(e.Exception, "想定外の例外が起きました");
         MessageBox.Show(UnexpectedErrorMessage(e.Exception), "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
 
@@ -82,8 +93,9 @@ public partial class App : System.Windows.Application
             migrationContext.Database.Migrate();
             return true;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            loggerFactory.CreateLogger<App>().LogError(exception, "データベースの初期化に失敗しました");
             MessageBox.Show("データベースの初期化に失敗しました。アプリケーションを終了します。", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
             return false;
@@ -104,11 +116,11 @@ public partial class App : System.Windows.Application
         return loggedIn;
     }
 
-    private static ServiceProvider BuildServiceProvider()
+    private static ServiceProvider BuildServiceProvider(ILoggerFactory loggerFactory)
     {
         var services = new ServiceCollection();
 
-        services.AddSharedInfrastructure();
+        services.AddSharedInfrastructure(loggerFactory);
         services.AddSingleton(typeof(IScopeFactory<>), typeof(ServiceProviderScopeFactory<>));
 
         services.AddTransient<ILocationMasterRepository, EfCoreLocationMasterRepository>();
@@ -124,21 +136,21 @@ public partial class App : System.Windows.Application
         services.AddTransient<IRegisteredLocationCoordinateQueryRepository>(provider => provider.GetRequiredService<EfCoreRegisteredLocationCoordinatesQueryRepository>());
         services.AddTransient<ISingleCoordinateWeatherQueryRepository>(sp => sp.GetRequiredService<OpenMeteoWeatherAdapter>());
 
-        services.AddTransient<ICheckLoginStatusUseCase, CheckLoginStatusUseCase>();
-        services.AddTransient<ILoginUseCase, LoginUseCase>();
-        services.AddTransient<ILogoutUseCase, LogoutUseCase>();
-        services.AddTransient<ISearchLocationMastersUseCase, SearchLocationMastersUseCase>();
-        services.AddTransient<IDeleteLocationMasterUseCase, DeleteLocationMasterUseCase>();
+        services.AddLoggedUseCase<ICheckLoginStatusUseCase, CheckLoginStatusUseCase, LoggingCheckLoginStatusUseCase>();
+        services.AddLoggedUseCase<ILoginUseCase, LoginUseCase, LoggingLoginUseCase>();
+        services.AddLoggedUseCase<ILogoutUseCase, LogoutUseCase, LoggingLogoutUseCase>();
+        services.AddLoggedUseCase<ISearchLocationMastersUseCase, SearchLocationMastersUseCase, LoggingSearchLocationMastersUseCase>();
+        services.AddLoggedUseCase<IDeleteLocationMasterUseCase, DeleteLocationMasterUseCase, LoggingDeleteLocationMasterUseCase>();
         services.AddTransient<LocationMasterRegistrationService>();
-        services.AddTransient<IRegisterLocationMasterUseCase, RegisterLocationMasterUseCase>();
-        services.AddTransient<IUpdateLocationMasterUseCase, UpdateLocationMasterUseCase>();
-        services.AddTransient<IGetScheduleLocationsUseCase, GetScheduleLocationsUseCase>();
-        services.AddTransient<IRegisterScheduleUseCase, RegisterScheduleUseCase>();
-        services.AddTransient<IUpdateScheduleUseCase, UpdateScheduleUseCase>();
-        services.AddTransient<IDeleteScheduleUseCase, DeleteScheduleUseCase>();
-        services.AddTransient<IGetSchedulesGroupedByLocationUseCase, GetSchedulesGroupedByLocationUseCase>();
-        services.AddTransient<IGetScheduleUseCase, GetScheduleUseCase>();
-        services.AddTransient<IGetLocationWeatherUseCase, GetLocationWeatherUseCase>();
+        services.AddLoggedUseCase<IRegisterLocationMasterUseCase, RegisterLocationMasterUseCase, LoggingRegisterLocationMasterUseCase>();
+        services.AddLoggedUseCase<IUpdateLocationMasterUseCase, UpdateLocationMasterUseCase, LoggingUpdateLocationMasterUseCase>();
+        services.AddLoggedUseCase<IGetScheduleLocationsUseCase, GetScheduleLocationsUseCase, LoggingGetScheduleLocationsUseCase>();
+        services.AddLoggedUseCase<IRegisterScheduleUseCase, RegisterScheduleUseCase, LoggingRegisterScheduleUseCase>();
+        services.AddLoggedUseCase<IUpdateScheduleUseCase, UpdateScheduleUseCase, LoggingUpdateScheduleUseCase>();
+        services.AddLoggedUseCase<IDeleteScheduleUseCase, DeleteScheduleUseCase, LoggingDeleteScheduleUseCase>();
+        services.AddLoggedUseCase<IGetSchedulesGroupedByLocationUseCase, GetSchedulesGroupedByLocationUseCase, LoggingGetSchedulesGroupedByLocationUseCase>();
+        services.AddLoggedUseCase<IGetScheduleUseCase, GetScheduleUseCase, LoggingGetScheduleUseCase>();
+        services.AddLoggedUseCase<IGetLocationWeatherUseCase, GetLocationWeatherUseCase, LoggingGetLocationWeatherUseCase>();
 
         services.AddTransient<LocationMasterListWindowFactory>();
         services.AddTransient<LocationMasterRegistrationWindowFactory>();

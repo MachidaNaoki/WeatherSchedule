@@ -3,11 +3,12 @@ using Application;
 using Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Batch;
 
 // 天気警告バッチの組み立てと実行
-// 想定外の例外は一番外側のRunAsyncだけで受け止める
+// 想定外の例外は一番外側のRunToExitCodeAsyncだけで受け止める
 public static class BatchRunner
 {
     private enum ExitCode
@@ -21,6 +22,17 @@ public static class BatchRunner
 
     public static async Task<int> RunAsync(IReadOnlyList<string> args)
     {
+        using var loggerFactory = DeveloperLoggerFactory.Create(DeveloperLoggerFactory.DefaultLogDirectory, "WeatherSchedule.Batch");
+        var logger = loggerFactory.CreateLogger(typeof(BatchRunner));
+
+        logger.LogInformation("バッチを開始しました");
+        var exitCode = (int)await RunToExitCodeAsync(args, loggerFactory, logger);
+        logger.LogInformation("バッチを終了しました(終了コード: {ExitCode})", exitCode);
+        return exitCode;
+    }
+
+    private static async Task<ExitCode> RunToExitCodeAsync(IReadOnlyList<string> args, ILoggerFactory loggerFactory, ILogger logger)
+    {
         try
         {
             ScheduleRetrievalPeriod? period = null;
@@ -32,29 +44,30 @@ public static class BatchRunner
                 case InvalidBatchArguments:
                     Console.Error.WriteLine("引数が正しくありません。開始日と最終日をyyyy-MM-ddの形式で指定してください");
                     Console.Error.WriteLine("使い方: WeatherSchedule.Batch.exe 開始日 最終日");
-                    return (int)ExitCode.InvalidArguments;
+                    return ExitCode.InvalidArguments;
             }
             period = period ?? throw new UnreachableException();
 
-            switch (await RunBatchAsync(period))
+            switch (await RunBatchAsync(period, loggerFactory))
             {
                 case WeatherWarningBatchCompleted:
-                    return (int)ExitCode.Succeeded;
+                    return ExitCode.Succeeded;
                 case WeatherWarningBatchNotLoggedIn:
-                    return (int)ExitCode.NotLoggedIn;
+                    return ExitCode.NotLoggedIn;
             }
             throw new UnreachableException();
         }
         catch (Exception exception)
         {
+            logger.LogError(exception, "想定外の例外が起きました");
             Console.Error.WriteLine(BatchOutputFormatter.FormatUnexpectedError(exception));
-            return (int)ExitCode.UnexpectedError;
+            return ExitCode.UnexpectedError;
         }
     }
 
-    private static async Task<WeatherWarningBatchResult> RunBatchAsync(ScheduleRetrievalPeriod period)
+    private static async Task<WeatherWarningBatchResult> RunBatchAsync(ScheduleRetrievalPeriod period, ILoggerFactory loggerFactory)
     {
-        await using var serviceProvider = BuildServiceProvider();
+        await using var serviceProvider = BuildServiceProvider(loggerFactory);
         await using var scope = serviceProvider.CreateAsyncScope();
 
         WeatherScheduleDbContextFactory.EnsureDefaultDbDirectory();
@@ -70,19 +83,19 @@ public static class BatchRunner
         return await batch.ExecuteAsync(period);
     }
 
-    private static ServiceProvider BuildServiceProvider()
+    private static ServiceProvider BuildServiceProvider(ILoggerFactory loggerFactory)
     {
         var services = new ServiceCollection();
 
-        services.AddSharedInfrastructure();
+        services.AddSharedInfrastructure(loggerFactory);
 
         // 期間指定の取得はキャッシュを読まないため、キャッシュを挟まずAPIClientを直接使う
         services.AddTransient<IGoogleCalendarRawEventListApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
         services.AddTransient<IScheduleWarningSourceQueryRepository, GoogleCalendarScheduleWarningSourceAdapter>();
         services.AddTransient<IWeatherWarningNotifier, WindowsAppNotificationWeatherWarningNotifier>();
-        services.AddTransient<ICheckLoginStatusUseCase, CheckLoginStatusUseCase>();
-        services.AddTransient<IGetWeatherWarningTargetsUseCase, GetWeatherWarningTargetsUseCase>();
-        services.AddTransient<INotifyWeatherWarningsUseCase, NotifyWeatherWarningsUseCase>();
+        services.AddLoggedUseCase<ICheckLoginStatusUseCase, CheckLoginStatusUseCase, LoggingCheckLoginStatusUseCase>();
+        services.AddLoggedUseCase<IGetWeatherWarningTargetsUseCase, GetWeatherWarningTargetsUseCase, LoggingGetWeatherWarningTargetsUseCase>();
+        services.AddLoggedUseCase<INotifyWeatherWarningsUseCase, NotifyWeatherWarningsUseCase, LoggingNotifyWeatherWarningsUseCase>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }

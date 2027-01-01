@@ -36,6 +36,9 @@ WeatherSchedule 自体のライセンスは、LICENSE を見てください。
 - SQLitePCLRaw
   https://github.com/ericsink/SQLitePCL.raw
   Copyright 2014-2026 SourceGear, LLC
+- Serilog / Serilog.Extensions.Logging / Serilog.Sinks.File
+  https://github.com/serilog
+  Copyright (c) Serilog Contributors
 
 ■ BSD 3-Clause License (本文は下の [3])
 
