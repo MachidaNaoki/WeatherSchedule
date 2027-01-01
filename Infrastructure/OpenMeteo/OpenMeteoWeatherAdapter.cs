@@ -70,16 +70,21 @@ public sealed class OpenMeteoWeatherAdapter(
         Func<IReadOnlySet<GeoCoordinate>, DateOnly, DateOnly, CancellationToken, Task<IReadOnlyDictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>>> fetchAsync,
         CancellationToken cancellationToken)
     {
-        var fetched = await Task.WhenAll(rangeByCoordinate
-            .Where(pair => pair.Value is not null)
-            .Select(async pair =>
-            {
-                var range = pair.Value!.Value;
-                var result = await fetchAsync(new HashSet<GeoCoordinate> { pair.Key }, range.Min, range.Max, cancellationToken);
-                return (pair.Key, WeatherCodes: result.GetValueOrDefault(pair.Key, EmptyWeatherCodes));
-            }));
+        var weatherCodesByCoordinate = new Dictionary<GeoCoordinate, IReadOnlyDictionary<DateOnly, int>>();
 
-        return fetched.ToDictionary(pair => pair.Key, pair => pair.WeatherCodes);
+        // 取得先のキャッシュが1つのDbContextを共有しており、DbContextは同時に使えないため、並行にせず1件ずつ取得する
+        foreach (var (coordinate, range) in rangeByCoordinate)
+        {
+            if (range is not { } dateRange)
+            {
+                continue;
+            }
+
+            var result = await fetchAsync(new HashSet<GeoCoordinate> { coordinate }, dateRange.Min, dateRange.Max, cancellationToken);
+            weatherCodesByCoordinate[coordinate] = result.GetValueOrDefault(coordinate, EmptyWeatherCodes);
+        }
+
+        return weatherCodesByCoordinate;
     }
 
     private static IReadOnlyDictionary<GeoCoordinate, IReadOnlySet<DateOnly>> ClipToForecastLimit(
