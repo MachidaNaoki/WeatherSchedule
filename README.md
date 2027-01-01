@@ -119,12 +119,13 @@ flowchart TB
 
 矢印は呼び出し・通信の流れです。画面は利用者が操作し、バッチはスケジューラから定期的に起動する使い方を想定しています。外側の部品を呼ぶ箇所はインターフェースを通しているため、コードの依存は常に内側に向かいます。図の各層は、プロジェクトと次のように対応します。
 
-| 図の層 | プロジェクト |
-|---|---|
-| ドメイン | `Domain` |
-| ユースケース | `Application` |
-| インターフェースアダプタ | `Presentation`(ViewModel)、`Infrastructure`(Repository・Adapter)、`Infrastructure.WindowsNotification`(Notifier) |
-| フレームワーク・ドライバ | `Wpf`(View・DI 合成ルート)、`Batch`、`Infrastructure`(Cache・API Client・EF Core)、`Infrastructure.WindowsNotification`(Windows App SDK) |
+| 図の層 | 共通 | Google カレンダー専用 |
+|---|---|---|
+| ドメイン | `Domain` | |
+| ユースケース | `Application` | `Application.GoogleCalendar`(ログイン・ログアウト、予定と座標の取得) |
+| インターフェースアダプタ | `Presentation`(ViewModel)<br/>`Infrastructure`(場所の Repository・天気の Adapter)<br/>`Infrastructure.WindowsNotification`(Notifier) | `Presentation.GoogleCalendar`(ログイン・ログアウトの ViewModel)<br/>`Infrastructure.GoogleCalendar`(予定の Adapter) |
+| フレームワーク・ドライバ | `Wpf`(View)<br/>`Batch`(バッチの共通の流れ)<br/>`Infrastructure`(天気の Cache・API Client、EF Core)<br/>`Infrastructure.WindowsNotification`(Windows App SDK) | `Wpf.GoogleCalendar`(ログイン・ログアウトの View)<br/>`Infrastructure.GoogleCalendar`(予定の API Client、認証) |
+| 組み立て(DI 合成ルート) | | `Composition.GoogleCalendar`<br/>`Desktop.GoogleCalendar`・`Batch.GoogleCalendar`(exe) |
 
 exe は、画面の `WeatherSchedule.exe` とバッチの `WeatherSchedule.Batch.exe` の 2 つです。互いに依存せず、Google カレンダーの予定とローカルの DB を共有します。
 
@@ -220,13 +221,13 @@ dotnet test WeatherSchedule.slnx
 5. ダウンロードした JSON を `client_secret.json` という名前で、`%LOCALAPPDATA%\WeatherSchedule\` フォルダに置く(フォルダが無ければ作る)
    - 例: `C:\Users\<ユーザー名>\AppData\Local\WeatherSchedule\client_secret.json`
    - データベース(`weatherschedule.db`)も同じフォルダに、初回起動時に自動で作られる
-6. `Wpf\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動する。初回はブラウザが開くので、Google アカウントでログインしてカレンダーへのアクセスを許可する
+6. `Desktop.GoogleCalendar\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動する。初回はブラウザが開くので、Google アカウントでログインしてカレンダーへのアクセスを許可する
 
 ### 警告通知バッチを使う
 
 先に画面を起動して、Google アカウントでのログイン、場所の登録、予定への警告条件の設定を済ませておきます。
 
-`Batch\bin\Debug\net11.0-windows10.0.19041.0\win-x64\` にできる `WeatherSchedule.Batch.exe` に、照合する期間の開始日と最終日を `yyyy-MM-dd` で指定します。最終日も期間に含みます。
+`Batch.GoogleCalendar\bin\Debug\net11.0-windows10.0.19041.0\win-x64\` にできる `WeatherSchedule.Batch.exe` に、照合する期間の開始日と最終日を `yyyy-MM-dd` で指定します。最終日も期間に含みます。
 
 ```powershell
 .\WeatherSchedule.Batch.exe 2026-12-29 2027-01-04

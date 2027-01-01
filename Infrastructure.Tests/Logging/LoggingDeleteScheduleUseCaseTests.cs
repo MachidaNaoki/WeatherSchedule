@@ -10,7 +10,7 @@ public class LoggingDeleteScheduleUseCaseTests
     [Fact]
     public async Task 実行すると引数がそのまま内側に渡され内側の結果が返りUseCase名が記録される()
     {
-        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "etag-1");
+        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "version-1");
         var innerMock = new Mock<IDeleteScheduleUseCase>();
         innerMock.Setup(u => u.ExecuteAsync(identity))
             .ReturnsAsync((DeleteScheduleResult)new DeleteScheduleChangedByOthers());

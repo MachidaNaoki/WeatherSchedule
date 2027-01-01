@@ -15,7 +15,25 @@ public class LocationGroupedScheduleOutlinesTests
 
         var grouped = new LocationGroupedScheduleOutlines(source);
 
-        Assert.Same(tokyoOutlines, grouped.Groups[tokyo]);
+        var group = Assert.Single(grouped.Groups);
+        Assert.Equal(tokyo, group.LocationName);
+        Assert.Same(tokyoOutlines, group.Schedules);
+    }
+
+    [Fact]
+    public void 場所は場所名の昇順に並ぶ()
+    {
+        var tokyo = new LocationName("東京");
+        var osaka = new LocationName("大阪");
+        var source = new Dictionary<LocationName, ScheduleOutlines>
+        {
+            [tokyo] = new ScheduleOutlines(Array.Empty<ScheduleOutline>()),
+            [osaka] = new ScheduleOutlines(Array.Empty<ScheduleOutline>()),
+        };
+
+        var grouped = new LocationGroupedScheduleOutlines(source);
+
+        Assert.Equal([osaka, tokyo], grouped.Groups.Select(group => group.LocationName));
     }
 
     [Fact]

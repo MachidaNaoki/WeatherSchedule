@@ -11,7 +11,7 @@ public class GetScheduleUseCaseTests
     public async Task IDを渡すと成功しリポジトリが返した予定がそのまま返る()
     {
         var expected = new ScheduleDetailDto(
-            new ScheduleIdentity(new ScheduleId("event-id-1"), "etag-1"),
+            new ScheduleIdentity(new ScheduleId("event-id-1"), "version-1"),
             new ScheduleTitle("会議"),
             new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
             new LocationName("東京"),

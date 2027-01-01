@@ -8,7 +8,6 @@ namespace Presentation;
 public partial class CalendarViewModel : ObservableObject
 {
     private readonly IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory;
-    private readonly IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory;
     private CancellationTokenSource? scheduleRefreshCancellation;
 
     public ColumnHeaderViewModel ColumnHeader { get; }
@@ -27,12 +26,9 @@ public partial class CalendarViewModel : ObservableObject
 
     public event EventHandler? OpenScheduleRegistrationRequested;
 
-    public event EventHandler? LogoutConfirmationRequested;
-
-    private CalendarViewModel(IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory, IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory, ColumnHeaderViewModel columnHeader)
+    private CalendarViewModel(IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory, ColumnHeaderViewModel columnHeader)
     {
         this.getSchedulesUseCaseScopeFactory = getSchedulesUseCaseScopeFactory;
-        this.logoutUseCaseScopeFactory = logoutUseCaseScopeFactory;
         ColumnHeader = columnHeader;
         ColumnHeader.PropertyChanged += async (_, e) =>
         {
@@ -45,10 +41,9 @@ public partial class CalendarViewModel : ObservableObject
 
     public static async Task<CalendarViewModel> CreateAsync(
         IScopeFactory<IGetSchedulesGroupedByLocationUseCase> getSchedulesUseCaseScopeFactory,
-        IScopeFactory<ILogoutUseCase> logoutUseCaseScopeFactory,
         ColumnHeaderViewModel columnHeader)
     {
-        var viewModel = new CalendarViewModel(getSchedulesUseCaseScopeFactory, logoutUseCaseScopeFactory, columnHeader);
+        var viewModel = new CalendarViewModel(getSchedulesUseCaseScopeFactory, columnHeader);
         await viewModel.LoadAndBindAsync();
         return viewModel;
     }
@@ -115,17 +110,5 @@ public partial class CalendarViewModel : ObservableObject
     private void ScheduleRegistrationMenuItemClicked()
     {
         OpenScheduleRegistrationRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    [RelayCommand]
-    private void LogoutMenuItemClicked()
-    {
-        LogoutConfirmationRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    public async Task LogoutAsync()
-    {
-        await using var scope = logoutUseCaseScopeFactory.Create();
-        await scope.Instance.ExecuteAsync();
     }
 }

@@ -38,9 +38,9 @@ public class ScheduleUpdateViewModelTests
         return (titleDescription, period, location);
     }
 
-    private static Schedule CreateExistingSchedule(string id, string eTag)
+    private static Schedule CreateExistingSchedule(string id, string version)
     {
-        var identity = new ScheduleIdentity(new ScheduleId(id), eTag);
+        var identity = new ScheduleIdentity(new ScheduleId(id), version);
         var title = new ScheduleTitle("元の予定");
         var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
         return new Schedule(identity, title, period, new LocationName("大阪"), new ScheduleDescription(""), null);
@@ -53,11 +53,11 @@ public class ScheduleUpdateViewModelTests
         WarningConditionTableViewModel warningConditions)
     {
         var repositoryMock = new Mock<IScheduleRepository>();
-        repositoryMock.Setup(r => r.LoadAsync(It.IsAny<ScheduleIdentity>())).ReturnsAsync((ScheduleLoadResult)CreateExistingSchedule("event-1", "etag-1"));
+        repositoryMock.Setup(r => r.LoadAsync(It.IsAny<ScheduleIdentity>())).ReturnsAsync((ScheduleLoadResult)CreateExistingSchedule("event-1", "version-1"));
         repositoryMock.Setup(r => r.SaveAsync(It.IsAny<Schedule>())).ReturnsAsync((ScheduleSaveResult)new ScheduleSaveSucceeded());
         var updateUseCase = new UpdateScheduleUseCase(repositoryMock.Object);
         var deleteUseCase = new DeleteScheduleUseCase(repositoryMock.Object);
-        var viewModel = new ScheduleUpdateViewModel(TestScopeFactory.Of(updateUseCase), TestScopeFactory.Of(deleteUseCase), new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"), titleDescription, period, location, warningConditions);
+        var viewModel = new ScheduleUpdateViewModel(TestScopeFactory.Of(updateUseCase), TestScopeFactory.Of(deleteUseCase), new ScheduleIdentity(new ScheduleId("event-1"), "version-1"), titleDescription, period, location, warningConditions);
         return (viewModel, repositoryMock);
     }
 
@@ -68,7 +68,7 @@ public class ScheduleUpdateViewModelTests
         WarningConditionTableViewModel warningConditions)
     {
         var updateScopeFactoryMock = TestScopeFactory.CreateMock(new UpdateScheduleUseCase(new Mock<IScheduleRepository>().Object), new Mock<IScope<UpdateScheduleUseCase>>());
-        var viewModel = new ScheduleUpdateViewModel(updateScopeFactoryMock.Object, TestScopeFactory.Of(new DeleteScheduleUseCase(new Mock<IScheduleRepository>().Object)), new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"), titleDescription, period, location, warningConditions);
+        var viewModel = new ScheduleUpdateViewModel(updateScopeFactoryMock.Object, TestScopeFactory.Of(new DeleteScheduleUseCase(new Mock<IScheduleRepository>().Object)), new ScheduleIdentity(new ScheduleId("event-1"), "version-1"), titleDescription, period, location, warningConditions);
         return (viewModel, updateScopeFactoryMock);
     }
 
@@ -165,7 +165,7 @@ public class ScheduleUpdateViewModelTests
         period.EndHour = 10;
         period.EndMinute = 0;
         var updateScopeFactoryMock = TestScopeFactory.CreateMock(new UpdateScheduleUseCase(new Mock<IScheduleRepository>().Object), new Mock<IScope<UpdateScheduleUseCase>>());
-        var viewModel = new ScheduleUpdateViewModel(updateScopeFactoryMock.Object, TestScopeFactory.Of(new DeleteScheduleUseCase(new Mock<IScheduleRepository>().Object)), new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"), titleDescription, period, location, CreateWarningConditions(period));
+        var viewModel = new ScheduleUpdateViewModel(updateScopeFactoryMock.Object, TestScopeFactory.Of(new DeleteScheduleUseCase(new Mock<IScheduleRepository>().Object)), new ScheduleIdentity(new ScheduleId("event-1"), "version-1"), titleDescription, period, location, CreateWarningConditions(period));
 
         await viewModel.UpdateButtonClickedCommand.ExecuteAsync(null);
 
@@ -215,7 +215,7 @@ public class ScheduleUpdateViewModelTests
             .ReturnsAsync((ScheduleLoadResult)new ScheduleLoadChangedByOthers());
         var updateUseCase = new UpdateScheduleUseCase(repositoryMock.Object);
         var deleteUseCase = new DeleteScheduleUseCase(repositoryMock.Object);
-        var viewModel = new ScheduleUpdateViewModel(TestScopeFactory.Of(updateUseCase), TestScopeFactory.Of(deleteUseCase), new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"), titleDescription, period, location, CreateWarningConditions(period));
+        var viewModel = new ScheduleUpdateViewModel(TestScopeFactory.Of(updateUseCase), TestScopeFactory.Of(deleteUseCase), new ScheduleIdentity(new ScheduleId("event-1"), "version-1"), titleDescription, period, location, CreateWarningConditions(period));
         string? errorMessage = null;
         viewModel.UpdateFailed += (_, message) => errorMessage = message;
         var succeeded = false;
@@ -276,7 +276,7 @@ public class ScheduleUpdateViewModelTests
             .ReturnsAsync((ScheduleLoadResult)new ScheduleLoadChangedByOthers());
         var updateUseCase = new UpdateScheduleUseCase(repositoryMock.Object);
         var deleteUseCase = new DeleteScheduleUseCase(repositoryMock.Object);
-        var viewModel = new ScheduleUpdateViewModel(TestScopeFactory.Of(updateUseCase), TestScopeFactory.Of(deleteUseCase), new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"), titleDescription, period, location, CreateWarningConditions(period));
+        var viewModel = new ScheduleUpdateViewModel(TestScopeFactory.Of(updateUseCase), TestScopeFactory.Of(deleteUseCase), new ScheduleIdentity(new ScheduleId("event-1"), "version-1"), titleDescription, period, location, CreateWarningConditions(period));
         string? errorMessage = null;
         viewModel.DeleteFailed += (_, message) => errorMessage = message;
         var succeeded = false;
@@ -294,7 +294,7 @@ public class ScheduleUpdateViewModelTests
         var calls = new List<string>();
         var (titleDescription, period, location) = await CreateInputs();
         var repositoryMock = new Mock<IScheduleRepository>();
-        repositoryMock.Setup(r => r.LoadAsync(It.IsAny<ScheduleIdentity>())).ReturnsAsync((ScheduleLoadResult)CreateExistingSchedule("event-1", "etag-1"));
+        repositoryMock.Setup(r => r.LoadAsync(It.IsAny<ScheduleIdentity>())).ReturnsAsync((ScheduleLoadResult)CreateExistingSchedule("event-1", "version-1"));
         repositoryMock.Setup(r => r.SaveAsync(It.IsAny<Schedule>()))
             .Callback(() => calls.Add("保存"))
             .ReturnsAsync((ScheduleSaveResult)new ScheduleSaveSucceeded());
@@ -304,7 +304,7 @@ public class ScheduleUpdateViewModelTests
         var viewModel = new ScheduleUpdateViewModel(
             updateScopeFactoryMock.Object,
             TestScopeFactory.Of(new DeleteScheduleUseCase(repositoryMock.Object)),
-            new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"),
+            new ScheduleIdentity(new ScheduleId("event-1"), "version-1"),
             titleDescription,
             period,
             location,
@@ -325,7 +325,7 @@ public class ScheduleUpdateViewModelTests
             .ReturnsAsync((ScheduleLoadResult)new ScheduleLoadChangedByOthers());
         var updateScopeMock = new Mock<IScope<UpdateScheduleUseCase>>();
         var updateScopeFactoryMock = TestScopeFactory.CreateMock(new UpdateScheduleUseCase(repositoryMock.Object), updateScopeMock);
-        var viewModel = new ScheduleUpdateViewModel(updateScopeFactoryMock.Object, TestScopeFactory.Of(new DeleteScheduleUseCase(repositoryMock.Object)), new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"), titleDescription, period, location, CreateWarningConditions(period));
+        var viewModel = new ScheduleUpdateViewModel(updateScopeFactoryMock.Object, TestScopeFactory.Of(new DeleteScheduleUseCase(repositoryMock.Object)), new ScheduleIdentity(new ScheduleId("event-1"), "version-1"), titleDescription, period, location, CreateWarningConditions(period));
 
         await viewModel.UpdateButtonClickedCommand.ExecuteAsync(null);
 
@@ -339,7 +339,7 @@ public class ScheduleUpdateViewModelTests
         var calls = new List<string>();
         var (titleDescription, period, location) = await CreateInputs();
         var repositoryMock = new Mock<IScheduleRepository>();
-        repositoryMock.Setup(r => r.LoadAsync(It.IsAny<ScheduleIdentity>())).ReturnsAsync((ScheduleLoadResult)CreateExistingSchedule("event-1", "etag-1"));
+        repositoryMock.Setup(r => r.LoadAsync(It.IsAny<ScheduleIdentity>())).ReturnsAsync((ScheduleLoadResult)CreateExistingSchedule("event-1", "version-1"));
         repositoryMock.Setup(r => r.SaveAsync(It.IsAny<Schedule>()))
             .Callback(() => calls.Add("保存"))
             .ReturnsAsync((ScheduleSaveResult)new ScheduleSaveSucceeded());
@@ -349,7 +349,7 @@ public class ScheduleUpdateViewModelTests
         var viewModel = new ScheduleUpdateViewModel(
             TestScopeFactory.Of(new UpdateScheduleUseCase(repositoryMock.Object)),
             deleteScopeFactoryMock.Object,
-            new ScheduleIdentity(new ScheduleId("event-1"), "etag-1"),
+            new ScheduleIdentity(new ScheduleId("event-1"), "version-1"),
             titleDescription,
             period,
             location,

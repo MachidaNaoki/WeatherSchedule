@@ -12,16 +12,16 @@ namespace Infrastructure.Tests;
 public class CachingOpenMeteoWeatherApiClientTests : IDisposable
 {
     private readonly WireMockServer server;
-    private readonly DbContextOptions<WeatherScheduleDbContext> dbContextOptions;
+    private readonly DbContextOptions<TestSharedDbContext> dbContextOptions;
     private static readonly DateTimeOffset Now = new(2026, 11, 23, 10, 0, 0, TimeSpan.FromHours(9));
 
-    private readonly List<WeatherScheduleDbContext> apiClientDbContexts = new();
+    private readonly List<TestSharedDbContext> apiClientDbContexts = new();
 
     public CachingOpenMeteoWeatherApiClientTests(SqliteTestDatabaseFixture fixture)
     {
         server = WireMockServer.Start();
 
-        dbContextOptions = new DbContextOptionsBuilder<WeatherScheduleDbContext>()
+        dbContextOptions = new DbContextOptionsBuilder<TestSharedDbContext>()
             .UseSqlite(fixture.Connection)
             .Options;
         fixture.ResetData();
@@ -42,14 +42,14 @@ public class CachingOpenMeteoWeatherApiClientTests : IDisposable
     {
         var httpClient = new HttpClient { BaseAddress = new Uri(server.Url!) };
         var inner = new OpenMeteoWeatherApiClient(httpClient, httpClient);
-        var apiClientDbContext = new WeatherScheduleDbContext(dbContextOptions, TimeProvider.System);
+        var apiClientDbContext = new TestSharedDbContext(dbContextOptions);
         apiClientDbContexts.Add(apiClientDbContext);
         return new CachingOpenMeteoWeatherApiClient(inner, apiClientDbContext, TestTimeProvider.At(Now));
     }
 
     private void SeedCache(GeoCoordinate coordinate, DateOnly date, int weatherCode, bool isPermanent, DateTime fetchedAt)
     {
-        using var dbContext = new WeatherScheduleDbContext(dbContextOptions, TimeProvider.System);
+        using var dbContext = new TestSharedDbContext(dbContextOptions);
         dbContext.OpenMeteoWeatherCacheRecords.Add(new OpenMeteoWeatherCacheRecord
         {
             Latitude = coordinate.Latitude.Value,
@@ -64,7 +64,7 @@ public class CachingOpenMeteoWeatherApiClientTests : IDisposable
 
     private OpenMeteoWeatherCacheRecord? FindCache(GeoCoordinate coordinate, DateOnly date)
     {
-        using var dbContext = new WeatherScheduleDbContext(dbContextOptions, TimeProvider.System);
+        using var dbContext = new TestSharedDbContext(dbContextOptions);
         return dbContext.OpenMeteoWeatherCacheRecords.SingleOrDefault(
             r => r.Latitude == coordinate.Latitude.Value && r.Longitude == coordinate.Longitude.Value && r.Date == date);
     }

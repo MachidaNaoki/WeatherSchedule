@@ -7,7 +7,7 @@ namespace Application.Tests;
 
 public class DeleteScheduleUseCaseTests
 {
-    private static readonly ScheduleIdentity Identity = new(new ScheduleId("event-1"), "etag-1");
+    private static readonly ScheduleIdentity Identity = new(new ScheduleId("event-1"), "version-1");
 
     private static Schedule CreateExistingSchedule() => new(
         Identity,

@@ -3,11 +3,11 @@ namespace Domain;
 public sealed record ScheduleIdentity
 {
     public ScheduleId Id { get; }
-    public string ETag { get; }
+    public string Version { get; }
 
-    public ScheduleIdentity(ScheduleId id, string eTag)
+    public ScheduleIdentity(ScheduleId id, string version)
     {
         Id = id;
-        ETag = eTag;
+        Version = version;
     }
 }

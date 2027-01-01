@@ -4,17 +4,29 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="Application.GoogleCalendar.Tests/Application.GoogleCalendar.Tests.csproj" />
+  <Project Path="Application.GoogleCalendar/Application.GoogleCalendar.csproj" />
   <Project Path="Application.Tests/Application.Tests.csproj" />
   <Project Path="Application/Application.csproj" />
+  <Project Path="Batch.GoogleCalendar.Tests/Batch.GoogleCalendar.Tests.csproj" />
+  <Project Path="Batch.GoogleCalendar/Batch.GoogleCalendar.csproj" />
   <Project Path="Batch.Tests/Batch.Tests.csproj" />
   <Project Path="Batch/Batch.csproj" />
+  <Project Path="Composition.GoogleCalendar.Tests/Composition.GoogleCalendar.Tests.csproj" />
+  <Project Path="Composition.GoogleCalendar/Composition.GoogleCalendar.csproj" />
+  <Project Path="Desktop.GoogleCalendar/Desktop.GoogleCalendar.csproj" />
   <Project Path="Domain.Tests/Domain.Tests.csproj" />
   <Project Path="Domain/Domain.csproj" />
+  <Project Path="Infrastructure.GoogleCalendar.Tests/Infrastructure.GoogleCalendar.Tests.csproj" />
+  <Project Path="Infrastructure.GoogleCalendar/Infrastructure.GoogleCalendar.csproj" />
   <Project Path="Infrastructure.Tests/Infrastructure.Tests.csproj" />
   <Project Path="Infrastructure.WindowsNotification.Tests/Infrastructure.WindowsNotification.Tests.csproj" />
   <Project Path="Infrastructure.WindowsNotification/Infrastructure.WindowsNotification.csproj" />
   <Project Path="Infrastructure/Infrastructure.csproj" />
+  <Project Path="Presentation.GoogleCalendar.Tests/Presentation.GoogleCalendar.Tests.csproj" />
+  <Project Path="Presentation.GoogleCalendar/Presentation.GoogleCalendar.csproj" />
   <Project Path="Presentation.Tests/Presentation.Tests.csproj" />
   <Project Path="Presentation/Presentation.csproj" />
+  <Project Path="Wpf.GoogleCalendar/Wpf.GoogleCalendar.csproj" />
   <Project Path="Wpf/Wpf.csproj" />
 </Solution>

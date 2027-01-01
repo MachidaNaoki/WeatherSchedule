@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using Application;
 using Presentation;
 using Wpf;
@@ -11,10 +12,16 @@ public partial class CalendarWindow : Window
     public CalendarWindow(
         CalendarViewModel calendarViewModel,
         LocationMasterListWindowFactory locationMasterListWindowFactory,
-        ScheduleRegistrationWindowFactory scheduleRegistrationWindowFactory)
+        ScheduleRegistrationWindowFactory scheduleRegistrationWindowFactory,
+        IReadOnlyList<MenuItem> additionalMenuItems)
     {
         DataContext = calendarViewModel;
         InitializeComponent();
+        foreach (var menuItem in additionalMenuItems)
+        {
+            MainMenu.Items.Add(menuItem);
+        }
+
         calendarViewModel.ScheduleEditRequested += async (_, request) =>
         {
             ScheduleUpdateWindow? window = null;
@@ -44,23 +51,6 @@ public partial class CalendarWindow : Window
             var window = await scheduleRegistrationWindowFactory.CreateAsync();
             window.ShowDialog();
             await calendarViewModel.ScheduleRegistrationWindowClosedAsync();
-        };
-
-        calendarViewModel.LogoutConfirmationRequested += async (_, _) =>
-        {
-            var result = MessageBox.Show(
-                "ログアウトすると、次回起動時に再度ログインが必要になります。ログアウトしますか？",
-                "確認",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-
-            if (result == MessageBoxResult.Yes)
-            {
-                // 失敗(トークン失効APIの失敗など)は想定外なので、catchせずグローバル例外ハンドラに任せる。
-                // 失敗した場合はCloseまで進まないため、カレンダー画面は開いたまま残る。
-                await calendarViewModel.LogoutAsync();
-                Close();
-            }
         };
     }
 

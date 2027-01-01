@@ -7,34 +7,25 @@ public static class ScheduleLocationGrouping
     private static readonly IReadOnlyDictionary<DateOnly, WeatherCondition> EmptyWeathersByDate = new Dictionary<DateOnly, WeatherCondition>();
 
     public static GroupedSchedules Group(
-        ScheduleOutlines? noLocationSchedules,
-        LocationGroupedScheduleOutlines locatedSchedules,
+        LocationGroupedSchedules schedules,
         IReadOnlyDictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>> weathersByLocation)
     {
-        var schedulesByLocation = locatedSchedules.Groups.ToDictionary(
-            pair => pair.Key,
-            pair => ScheduleSummaryOrdering.Order(pair.Value.Outlines.Select(outline =>
-                ScheduleSummary.Create(outline, weathersByLocation.GetValueOrDefault(pair.Key, EmptyWeathersByDate)))));
-
-        var registeredNames = weathersByLocation.Keys;
-        var unregisteredNames = schedulesByLocation.Keys.Except(registeredNames);
-
-        var registeredGroups = SortByName(registeredNames)
-            .Select(name => new RegisteredLocationWeatherSchedules(name, schedulesByLocation[name], weathersByLocation[name]))
+        var registeredGroups = schedules.Registered.Schedules.Groups
+            .Select(group => (Group: group, Weathers: weathersByLocation[group.LocationName]))
+            .Select(item => new RegisteredLocationWeatherSchedules(item.Group.LocationName, Summarize(item.Group.Schedules, item.Weathers), item.Weathers))
             .ToList();
 
-        var unregisteredGroups = SortByName(unregisteredNames)
-            .Select(name => new UnregisteredLocationSchedules(name, schedulesByLocation[name]))
+        var unregisteredGroups = schedules.Unregistered.Groups
+            .Select(group => new UnregisteredLocationSchedules(group.LocationName, Summarize(group.Schedules, EmptyWeathersByDate)))
             .ToList();
-        if (noLocationSchedules is not null)
+        if (schedules.NoLocation is not null)
         {
-            var noLocationList = ScheduleSummaryOrdering.Order(noLocationSchedules.Outlines.Select(outline => ScheduleSummary.Create(outline, EmptyWeathersByDate)));
-            unregisteredGroups.Insert(0, new UnregisteredLocationSchedules(null, noLocationList));
+            unregisteredGroups.Insert(0, new UnregisteredLocationSchedules(null, Summarize(schedules.NoLocation, EmptyWeathersByDate)));
         }
 
         return new GroupedSchedules(registeredGroups, unregisteredGroups);
     }
 
-    private static IEnumerable<LocationName> SortByName(IEnumerable<LocationName> names)
-        => names.OrderBy(name => name.Value, StringComparer.Ordinal);
+    private static IReadOnlyList<ScheduleSummary> Summarize(ScheduleOutlines schedules, IReadOnlyDictionary<DateOnly, WeatherCondition> weathers)
+        => schedules.Outlines.Select(outline => ScheduleSummary.Create(outline, weathers)).ToList();
 }

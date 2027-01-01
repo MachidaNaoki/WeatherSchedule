@@ -11,9 +11,8 @@ public static class DeveloperLoggerFactory
 {
     private static readonly TimeSpan RetentionPeriod = TimeSpan.FromDays(14);
 
-    public static string DefaultLogDirectory => Path.Combine(
-        Path.GetDirectoryName(WeatherScheduleDbContextFactory.DefaultDbPath)!,
-        "logs");
+    // ログは、版ごとのDBと同じフォルダのlogsに置く
+    public static string GetLogDirectory(string dbPath) => Path.Combine(Path.GetDirectoryName(dbPath)!, "logs");
 
     // applicationNameはファイル名に使う。画面とバッチは同時に動き得るため、別のファイルに分ける
     public static ILoggerFactory Create(string logDirectory, string applicationName)

@@ -8,19 +8,19 @@ namespace Infrastructure.Tests;
 [Collection("Database")]
 public class EfCoreLocationMasterRepositoryTests : IDisposable
 {
-    private readonly WeatherScheduleDbContext dbContext;
-    private readonly WeatherScheduleDbContext repositoryDbContext;
+    private readonly TestSharedDbContext dbContext;
+    private readonly TestSharedDbContext repositoryDbContext;
     private readonly EfCoreLocationMasterRepository repository;
 
     public EfCoreLocationMasterRepositoryTests(SqliteTestDatabaseFixture fixture)
     {
-        var options = new DbContextOptionsBuilder<WeatherScheduleDbContext>()
+        var options = new DbContextOptionsBuilder<TestSharedDbContext>()
             .UseSqlite(fixture.Connection)
             .Options;
 
-        dbContext = new WeatherScheduleDbContext(options, TimeProvider.System);
+        dbContext = new TestSharedDbContext(options);
         fixture.ResetData();
-        repositoryDbContext = new WeatherScheduleDbContext(options, TimeProvider.System);
+        repositoryDbContext = new TestSharedDbContext(options);
         repository = new EfCoreLocationMasterRepository(repositoryDbContext);
     }
 

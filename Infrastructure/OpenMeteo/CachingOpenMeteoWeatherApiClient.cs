@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Infrastructure;
 
 public sealed class CachingOpenMeteoWeatherApiClient(
-    OpenMeteoWeatherApiClient innerApiClient, WeatherScheduleDbContext dbContext, TimeProvider timeProvider)
+    OpenMeteoWeatherApiClient innerApiClient, ISharedDbContext dbContext, TimeProvider timeProvider)
     : IOpenMeteoForecastWeatherApi, IOpenMeteoArchiveWeatherApi
 {
     // Open-Meteoの予報モデルの更新間隔(概ね1時間おき)に合わせた有効期間
@@ -80,7 +80,7 @@ public sealed class CachingOpenMeteoWeatherApiClient(
     }
 
     private static async Task UpsertAsync(
-        WeatherScheduleDbContext dbContext, GeoCoordinate coordinate, DateOnly date, int weatherCode, bool isPermanent, DateTime fetchedAt,
+        ISharedDbContext dbContext, GeoCoordinate coordinate, DateOnly date, int weatherCode, bool isPermanent, DateTime fetchedAt,
         CancellationToken cancellationToken)
     {
         var existing = await dbContext.OpenMeteoWeatherCacheRecords.FindAsync(new object[] { coordinate.Latitude.Value, coordinate.Longitude.Value, date }, cancellationToken);

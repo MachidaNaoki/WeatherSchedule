@@ -7,7 +7,7 @@ namespace Application.Tests;
 
 public class UpdateScheduleUseCaseTests
 {
-    private static readonly ScheduleIdentity Identity = new(new ScheduleId("event-1"), "etag-1");
+    private static readonly ScheduleIdentity Identity = new(new ScheduleId("event-1"), "version-1");
 
     private static readonly SchedulePeriod NewPeriod = new(new ScheduleStartDate(new DateOnly(2026, 11, 22)), new DateOnly(2026, 11, 22), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
 

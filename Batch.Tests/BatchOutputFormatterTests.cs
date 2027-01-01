@@ -1,8 +1,6 @@
 using Application;
 using Batch;
 using Domain;
-using Google;
-using Google.Apis.Auth.OAuth2.Responses;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,10 +33,8 @@ public class BatchOutputFormatterTests
     public static TheoryData<Exception, string> UnexpectedErrors => new()
     {
         { new HttpRequestException("detail"), ConnectionFailed },
-        { new GoogleApiException("calendar", "detail"), ConnectionFailed },
         { new SqliteException("detail", 1), DatabaseFailed },
         { new DbUpdateException("detail"), DatabaseFailed },
-        { new TokenResponseException(new TokenErrorResponse { Error = "detail" }), "Googleアカウントの認証が切れました。WeatherScheduleを起動し、再度ログインしてください。" },
         { new InvalidOperationException("detail"), "予期しないエラーが発生しました。" },
     };
 

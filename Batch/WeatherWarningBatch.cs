@@ -4,27 +4,12 @@ namespace Batch;
 
 // 天気警告バッチの流れ。UseCaseを順に呼び、結果に応じて利用者に見せる文を出力する
 public sealed class WeatherWarningBatch(
-    ICheckLoginStatusUseCase checkLoginStatusUseCase,
     IGetWeatherWarningTargetsUseCase getWeatherWarningTargetsUseCase,
     INotifyWeatherWarningsUseCase notifyWeatherWarningsUseCase,
-    TextWriter output,
-    TextWriter error)
+    TextWriter output)
 {
-    public async Task<WeatherWarningBatchResult> ExecuteAsync(ScheduleRetrievalPeriod period)
+    public async Task ExecuteAsync(ScheduleRetrievalPeriod period)
     {
-        output.WriteLine(BatchOutputFormatter.FormatPeriod(period));
-        output.WriteLine("ログインを確認しています...");
-        // 未ログインのままカレンダーを取得すると、認証のためにブラウザが開いて待ち続けるため、先に確かめる
-        var loginStatus = await checkLoginStatusUseCase.ExecuteAsync(CancellationToken.None);
-        switch (loginStatus)
-        {
-            case LoggedIn:
-                break;
-            case NotLoggedIn:
-                error.WriteLine("ログインしていません。WeatherScheduleを起動してログインしてください");
-                return new WeatherWarningBatchNotLoggedIn();
-        }
-
         output.WriteLine("予定を取得しています...");
         var result = await getWeatherWarningTargetsUseCase.ExecuteAsync(period);
         switch (result)
@@ -45,8 +30,6 @@ public sealed class WeatherWarningBatch(
                 output.WriteLine("天気を確認できる予定はありませんでした");
                 break;
         }
-
-        return new WeatherWarningBatchCompleted();
     }
 
     private async Task NotifyAsync(WeatherWarningTargets targets)
@@ -66,11 +49,3 @@ public sealed class WeatherWarningBatch(
         }
     }
 }
-
-// 最後まで進んだ。対象の予定や警告する予定が無かった場合も含む
-public sealed record WeatherWarningBatchCompleted;
-
-// 未ログインのため、予定を取得せずに終えた
-public sealed record WeatherWarningBatchNotLoggedIn;
-
-public union WeatherWarningBatchResult(WeatherWarningBatchCompleted, WeatherWarningBatchNotLoggedIn);

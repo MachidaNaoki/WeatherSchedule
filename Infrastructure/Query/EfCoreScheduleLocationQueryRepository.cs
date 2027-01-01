@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure;
 
-public sealed class EfCoreScheduleLocationQueryRepository(WeatherScheduleDbContext dbContext) : IScheduleLocationQueryRepository
+public sealed class EfCoreScheduleLocationQueryRepository(ISharedDbContext dbContext) : IScheduleLocationQueryRepository
 {
     public async Task<IReadOnlyList<LocationName>> GetAllAsync()
     {

@@ -8,31 +8,24 @@ public interface IGetWeatherWarningTargetsUseCase
 }
 
 public sealed class GetWeatherWarningTargetsUseCase(
-    IScheduleWarningSourceQueryRepository scheduleWarningSourceQueryRepository,
-    IRegisteredLocationCoordinatesQueryRepository registeredLocationCoordinatesQueryRepository) : IGetWeatherWarningTargetsUseCase
+    IWeatherWarningTargetQueryService weatherWarningTargetQueryService) : IGetWeatherWarningTargetsUseCase
 {
     public async Task<GetWeatherWarningTargetsResult> ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default)
     {
-        var items = await scheduleWarningSourceQueryRepository.ListAsync(period, cancellationToken);
-        var schedules = ScheduleWarningTargetAssembler.Assemble(items);
-        if (schedules.Groups.Count == 0)
+        var schedules = await weatherWarningTargetQueryService.GetAsync(period, cancellationToken);
+        var unregisteredLocations = schedules.Unregistered.Groups.Keys.ToHashSet();
+
+        if (schedules.Registered.Schedules.Groups.Count > 0)
         {
-            return new NoWeatherWarningTargetSchedules();
+            return new WeatherWarningTargetsFound(schedules.Registered, unregisteredLocations);
         }
 
-        var locations = schedules.Groups.Keys.ToHashSet();
-        var coordinates = await registeredLocationCoordinatesQueryRepository.GetRegisteredCoordinatesAsync(locations, cancellationToken);
-        if (coordinates.Count == 0)
+        if (unregisteredLocations.Count > 0)
         {
-            return new AllWeatherWarningLocationsUnregistered(locations);
+            return new AllWeatherWarningLocationsUnregistered(unregisteredLocations);
         }
 
-        var registeredSchedules = new LocationGroupedScheduleWarningTargets(schedules.Groups
-            .Where(pair => coordinates.ContainsKey(pair.Key))
-            .ToDictionary(pair => pair.Key, pair => pair.Value));
-        var unregisteredLocations = locations.Where(location => !coordinates.ContainsKey(location)).ToHashSet();
-
-        return new WeatherWarningTargetsFound(new WeatherWarningTargets(registeredSchedules, coordinates), unregisteredLocations);
+        return new NoWeatherWarningTargetSchedules();
     }
 }
 

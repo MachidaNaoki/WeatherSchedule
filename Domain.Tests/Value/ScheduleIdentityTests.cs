@@ -9,9 +9,9 @@ public class ScheduleIdentityTests
     public void 渡した値を保持する()
     {
         var id = new ScheduleId("event-1");
-        var identity = new ScheduleIdentity(id, "etag-1");
+        var identity = new ScheduleIdentity(id, "version-1");
 
         Assert.Equal(id, identity.Id);
-        Assert.Equal("etag-1", identity.ETag);
+        Assert.Equal("version-1", identity.Version);
     }
 }

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure;
 
-public sealed class EfCoreLocationMasterRepository(WeatherScheduleDbContext dbContext) : ILocationMasterRepository
+public sealed class EfCoreLocationMasterRepository(ISharedDbContext dbContext) : ILocationMasterRepository
 {
     public async Task AddAsync(LocationMaster locationMaster)
     {

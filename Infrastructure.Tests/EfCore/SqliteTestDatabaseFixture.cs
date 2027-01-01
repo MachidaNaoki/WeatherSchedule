@@ -7,7 +7,7 @@ namespace Infrastructure.Tests;
 public sealed class SqliteTestDatabaseFixture : IDisposable
 {
     private readonly string filePath;
-    private readonly DbContextOptions<WeatherScheduleDbContext> options;
+    private readonly DbContextOptions<TestSharedDbContext> options;
 
     public SqliteConnection Connection { get; }
 
@@ -19,18 +19,18 @@ public sealed class SqliteTestDatabaseFixture : IDisposable
         Connection = new SqliteConnection($"DataSource={filePath}");
         Connection.Open();
 
-        options = new DbContextOptionsBuilder<WeatherScheduleDbContext>()
+        options = new DbContextOptionsBuilder<TestSharedDbContext>()
             .UseSqlite(Connection)
             .Options;
 
-        using var dbContext = new WeatherScheduleDbContext(options, TimeProvider.System);
-        dbContext.Database.Migrate();
+        using var dbContext = new TestSharedDbContext(options);
+        dbContext.Database.EnsureCreated();
     }
 
     // 各テストクラスのコンストラクタ(= テストごとに実行される)から呼び、全テーブルを空にする。
     public void ResetData()
     {
-        using var dbContext = new WeatherScheduleDbContext(options, TimeProvider.System);
+        using var dbContext = new TestSharedDbContext(options);
         var tableNames = dbContext.Model.GetEntityTypes()
             .Select(entityType => entityType.GetTableName())
             .Where(tableName => tableName is not null)

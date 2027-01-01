@@ -7,13 +7,12 @@
         mc:Ignorable="d"
         Title="WeatherSchedule" Height="600" Width="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
-        <Menu DockPanel.Dock="Top">
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top">
             <MenuItem Header="予定">
                 <MenuItem Header="予定登録" Command="{Binding ScheduleRegistrationMenuItemClickedCommand}"/>
                 <MenuItem Header="再読み込み" Command="{Binding ReloadMenuItemClickedCommand}"/>
             </MenuItem>
             <MenuItem Header="場所管理" Command="{Binding LocationMasterMenuItemClickedCommand}"/>
-            <MenuItem Header="ログアウト" Command="{Binding LogoutMenuItemClickedCommand}"/>
         </Menu>
         <views:WeatherDataAttributionView DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,2,8,2"/>
         <views:CalendarBoardView x:Name="CalendarBoard"/>

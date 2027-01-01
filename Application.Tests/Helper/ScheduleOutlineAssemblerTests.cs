@@ -27,8 +27,9 @@ public class ScheduleOutlineAssemblerTests
         var (noLocationSchedules, locatedSchedules) = ScheduleOutlineAssembler.Assemble(items);
 
         Assert.Equal(new ScheduleId("event-1"), Assert.Single(noLocationSchedules!.Outlines).ScheduleId);
-        Assert.Equal(new ScheduleId("event-2"), Assert.Single(locatedSchedules.Groups[new LocationName("東京")].Outlines).ScheduleId);
-        Assert.Equal(new ScheduleId("event-3"), Assert.Single(locatedSchedules.Groups[new LocationName("大阪")].Outlines).ScheduleId);
+        Assert.Equal(
+            [(new LocationName("大阪"), new ScheduleId("event-3")), (new LocationName("東京"), new ScheduleId("event-2"))],
+            locatedSchedules.Groups.Select(group => (group.LocationName, Assert.Single(group.Schedules.Outlines).ScheduleId)));
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public class ScheduleOutlineAssemblerTests
         var (_, locatedSchedules) = ScheduleOutlineAssembler.Assemble(items);
 
         var group = Assert.Single(locatedSchedules.Groups);
-        Assert.Equal(2, group.Value.Outlines.Count);
+        Assert.Equal(2, group.Schedules.Outlines.Count);
     }
 
     [Fact]

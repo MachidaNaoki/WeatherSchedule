@@ -1,37 +1,45 @@
 using System.Diagnostics;
 using Application;
 using Infrastructure;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Batch;
 
-// 天気警告バッチの組み立てと実行
+// どの版のバッチにも共通の、一番外側の流れ。バッチの組み立てと実行は、版ごとのコンポジションルートから受け取る
 // 想定外の例外は一番外側のRunToExitCodeAsyncだけで受け止める
 public static class BatchRunner
 {
-    private enum ExitCode
+    // 0は正常終了。3以降は、版ごとの想定内の失敗に使う
+    private enum FailureExitCode
     {
-        Succeeded = 0,
         // 1は一般的な失敗を表す値として使われることが多いため、想定外のエラーに使い、想定内の失敗には使わない
         UnexpectedError = 1,
         InvalidArguments = 2,
-        NotLoggedIn = 3,
     }
 
-    public static async Task<int> RunAsync(IReadOnlyList<string> args)
+    // runBatchは、対象期間のバッチを組み立てて実行し、終了コードを返す
+    // formatUnexpectedErrorは、想定外の例外を利用者に見せる文にする
+    public static async Task<int> RunAsync(
+        IReadOnlyList<string> args,
+        string logDirectory,
+        Func<ScheduleRetrievalPeriod, ILoggerFactory, Task<int>> runBatch,
+        Func<Exception, string> formatUnexpectedError)
     {
-        using var loggerFactory = DeveloperLoggerFactory.Create(DeveloperLoggerFactory.DefaultLogDirectory, "WeatherSchedule.Batch");
+        using var loggerFactory = DeveloperLoggerFactory.Create(logDirectory, "WeatherSchedule.Batch");
         var logger = loggerFactory.CreateLogger(typeof(BatchRunner));
 
         logger.LogInformation("バッチを開始しました");
-        var exitCode = (int)await RunToExitCodeAsync(args, loggerFactory, logger);
+        var exitCode = await RunToExitCodeAsync(args, runBatch, formatUnexpectedError, loggerFactory, logger);
         logger.LogInformation("バッチを終了しました(終了コード: {ExitCode})", exitCode);
         return exitCode;
     }
 
-    private static async Task<ExitCode> RunToExitCodeAsync(IReadOnlyList<string> args, ILoggerFactory loggerFactory, ILogger logger)
+    private static async Task<int> RunToExitCodeAsync(
+        IReadOnlyList<string> args,
+        Func<ScheduleRetrievalPeriod, ILoggerFactory, Task<int>> runBatch,
+        Func<Exception, string> formatUnexpectedError,
+        ILoggerFactory loggerFactory,
+        ILogger logger)
     {
         try
         {
@@ -44,59 +52,18 @@ public static class BatchRunner
                 case InvalidBatchArguments:
                     Console.Error.WriteLine("引数が正しくありません。開始日と最終日をyyyy-MM-ddの形式で指定してください");
                     Console.Error.WriteLine("使い方: WeatherSchedule.Batch.exe 開始日 最終日");
-                    return ExitCode.InvalidArguments;
+                    return (int)FailureExitCode.InvalidArguments;
             }
             period = period ?? throw new UnreachableException();
 
-            switch (await RunBatchAsync(period, loggerFactory))
-            {
-                case WeatherWarningBatchCompleted:
-                    return ExitCode.Succeeded;
-                case WeatherWarningBatchNotLoggedIn:
-                    return ExitCode.NotLoggedIn;
-            }
-            throw new UnreachableException();
+            Console.Out.WriteLine(BatchOutputFormatter.FormatPeriod(period));
+            return await runBatch(period, loggerFactory);
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "想定外の例外が起きました");
-            Console.Error.WriteLine(BatchOutputFormatter.FormatUnexpectedError(exception));
-            return ExitCode.UnexpectedError;
+            Console.Error.WriteLine(formatUnexpectedError(exception));
+            return (int)FailureExitCode.UnexpectedError;
         }
-    }
-
-    private static async Task<WeatherWarningBatchResult> RunBatchAsync(ScheduleRetrievalPeriod period, ILoggerFactory loggerFactory)
-    {
-        await using var serviceProvider = BuildServiceProvider(loggerFactory);
-        await using var scope = serviceProvider.CreateAsyncScope();
-
-        WeatherScheduleDbContextFactory.EnsureDefaultDbDirectory();
-        await scope.ServiceProvider.GetRequiredService<WeatherScheduleDbContext>().Database.MigrateAsync();
-
-        using var notificationRegistration = new WindowsAppNotificationRegistration();
-        var batch = new WeatherWarningBatch(
-            scope.ServiceProvider.GetRequiredService<ICheckLoginStatusUseCase>(),
-            scope.ServiceProvider.GetRequiredService<IGetWeatherWarningTargetsUseCase>(),
-            scope.ServiceProvider.GetRequiredService<INotifyWeatherWarningsUseCase>(),
-            Console.Out,
-            Console.Error);
-        return await batch.ExecuteAsync(period);
-    }
-
-    private static ServiceProvider BuildServiceProvider(ILoggerFactory loggerFactory)
-    {
-        var services = new ServiceCollection();
-
-        services.AddSharedInfrastructure(loggerFactory);
-
-        // 期間指定の取得はキャッシュを読まないため、キャッシュを挟まずAPIClientを直接使う
-        services.AddTransient<IGoogleCalendarRawEventListApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
-        services.AddTransient<IScheduleWarningSourceQueryRepository, GoogleCalendarScheduleWarningSourceAdapter>();
-        services.AddTransient<IWeatherWarningNotifier, WindowsAppNotificationWeatherWarningNotifier>();
-        services.AddLoggedUseCase<ICheckLoginStatusUseCase, CheckLoginStatusUseCase, LoggingCheckLoginStatusUseCase>();
-        services.AddLoggedUseCase<IGetWeatherWarningTargetsUseCase, GetWeatherWarningTargetsUseCase, LoggingGetWeatherWarningTargetsUseCase>();
-        services.AddLoggedUseCase<INotifyWeatherWarningsUseCase, NotifyWeatherWarningsUseCase, LoggingNotifyWeatherWarningsUseCase>();
-
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 }

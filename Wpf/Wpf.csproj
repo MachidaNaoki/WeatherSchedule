@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Presentation\Presentation.csproj" />
-    <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
     <ProjectReference Include="..\Application\Application.csproj" />
   </ItemGroup>
 
@@ -17,13 +16,10 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <AssemblyName>WeatherSchedule</AssemblyName>
     <TargetFramework>net11.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>..\Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>

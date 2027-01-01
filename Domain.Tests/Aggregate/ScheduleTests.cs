@@ -59,7 +59,7 @@ public class ScheduleTests
     [Fact]
     public void Load用コンストラクタで生成時にIdentityとTitleとPeriodとLocationとDescriptionを保持する()
     {
-        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "etag-1");
+        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "version-1");
         var title = new ScheduleTitle("会議");
         var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
         var location = new LocationName("東京");
@@ -77,7 +77,7 @@ public class ScheduleTests
     [Fact]
     public void Updateを呼ぶとTitleとPeriodとLocationとDescriptionが遷移する()
     {
-        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "etag-1");
+        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "version-1");
         var title = new ScheduleTitle("会議");
         var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
         var schedule = new Schedule(identity, title, period, new LocationName("東京"), new ScheduleDescription("会議の詳細"), null);
@@ -97,7 +97,7 @@ public class ScheduleTests
     [Fact]
     public void Updateを呼ぶとWarningConditionsが遷移する()
     {
-        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "etag-1");
+        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "version-1");
         var title = new ScheduleTitle("会議");
         var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
         var schedule = new Schedule(identity, title, period, new LocationName("東京"), new ScheduleDescription("会議の詳細"), null);
@@ -115,7 +115,7 @@ public class ScheduleTests
     [Fact]
     public void Deleteを呼ぶとIsDeletedがtrueになる()
     {
-        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "etag-1");
+        var identity = new ScheduleIdentity(new ScheduleId("event-1"), "version-1");
         var title = new ScheduleTitle("会議");
         var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
         var schedule = new Schedule(identity, title, period, new LocationName("東京"), new ScheduleDescription(""), null);

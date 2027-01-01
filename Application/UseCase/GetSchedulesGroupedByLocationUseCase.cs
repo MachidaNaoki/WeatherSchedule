@@ -8,36 +8,28 @@ public interface IGetSchedulesGroupedByLocationUseCase
 }
 
 public sealed class GetSchedulesGroupedByLocationUseCase(
-    IScheduleListQueryRepository scheduleListQueryRepository,
-    IRegisteredLocationCoordinatesQueryRepository registeredLocationCoordinatesQueryRepository,
+    ILocationGroupedScheduleQueryService locationGroupedScheduleQueryService,
     IWeatherQueryRepository weatherQueryRepository) : IGetSchedulesGroupedByLocationUseCase
 {
     public async Task<GroupedSchedules> ExecuteAsync(ScheduleRetrievalPeriod period, CancellationToken cancellationToken = default)
     {
-        var items = await scheduleListQueryRepository.ListAsync(period, cancellationToken);
-        var (noLocationSchedules, locatedSchedules) = ScheduleOutlineAssembler.Assemble(items);
-
-        var locationNames = locatedSchedules.Groups.Keys.ToHashSet();
-        var registeredLocations = locationNames.Count > 0
-            ? await registeredLocationCoordinatesQueryRepository.GetRegisteredCoordinatesAsync(locationNames, cancellationToken)
-            : new Dictionary<LocationName, GeoCoordinate>();
-        var weathersByLocation = registeredLocations.Count > 0
-            ? await FetchWeathersAsync(locatedSchedules, registeredLocations, period, cancellationToken)
+        var schedules = await locationGroupedScheduleQueryService.GetAsync(period, cancellationToken);
+        var weathersByLocation = schedules.Registered.Coordinates.Count > 0
+            ? await FetchWeathersAsync(schedules.Registered, period, cancellationToken)
             : new Dictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>>();
 
-        return ScheduleLocationGrouping.Group(noLocationSchedules, locatedSchedules, weathersByLocation);
+        return ScheduleLocationGrouping.Group(schedules, weathersByLocation);
     }
 
     private async Task<IReadOnlyDictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>>> FetchWeathersAsync(
-        LocationGroupedScheduleOutlines locatedSchedules,
-        IReadOnlyDictionary<LocationName, GeoCoordinate> registeredLocations, ScheduleRetrievalPeriod period, CancellationToken cancellationToken)
+        RegisteredLocationScheduleOutlines registered, ScheduleRetrievalPeriod period, CancellationToken cancellationToken)
     {
-        var datesByLocation = LocationWeatherDatesResolver.Resolve(locatedSchedules.WarningDatesByLocation, period);
-        var datesByCoordinate = CoordinateDatesResolver.ResolveByCoordinate(registeredLocations, datesByLocation);
+        var datesByLocation = LocationWeatherDatesResolver.Resolve(registered.Schedules.WarningDatesByLocation, period);
+        var datesByCoordinate = CoordinateDatesResolver.ResolveByCoordinate(registered.Coordinates, datesByLocation);
         var weathersByCoordinate = await weatherQueryRepository.GetDailyForecastAsync(
             datesByCoordinate.ToDictionary(pair => pair.Key, pair => (IReadOnlySet<DateOnly>)pair.Value.ToHashSet()),
             cancellationToken);
 
-        return LocationWeatherResolver.ResolveByLocation(registeredLocations, weathersByCoordinate);
+        return LocationWeatherResolver.ResolveByLocation(registered.Coordinates, weathersByCoordinate);
     }
 }
