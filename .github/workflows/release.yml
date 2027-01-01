@@ -1,0 +1,69 @@
+name: Release
+
+# ローカル版をビルドし、GitHub Releasesに下書きとして登録する。中身を確かめてから手動で公開する。
+# GoogleCalendar版は、利用者がGoogle CloudのOAuthクライアントを用意しないと動かないため、配布しない。
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Test
+        run: dotnet test WeatherSchedule.slnx --configuration Release
+
+      # 画面とバッチは、同じ名前で中身の違うDLLを含むため、フォルダを分ける。
+      - name: Publish desktop
+        run: dotnet publish Local/Desktop.Local --configuration Release --runtime win-x64 --self-contained true "-p:Version=$("$env:GITHUB_REF_NAME".TrimStart('v'))" --output artifacts/WeatherSchedule.Local/Desktop
+
+      - name: Publish batch
+        run: dotnet publish Local/Batch.Local --configuration Release --runtime win-x64 --self-contained true "-p:Version=$("$env:GITHUB_REF_NAME".TrimStart('v'))" --output artifacts/WeatherSchedule.Local/Batch
+
+      # 同梱したライブラリと.NETのライセンス文書を、実際に使った版のパッケージから集める。
+      # Windows App SDKには、deps.jsonに載らないまま同梱されるパッケージがあるため、project.assets.jsonから調べる。
+      # .NETのランタイムはproject.assets.jsonに載らないため、deps.jsonから調べる。
+      - name: Collect licenses
+        run: |
+          $root = 'artifacts/WeatherSchedule.Local'
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.txt $root
+          foreach ($project in 'Desktop', 'Batch') {
+            $assets = Get-Content "Local/$project.Local/obj/project.assets.json" -Raw | ConvertFrom-Json
+            $packages = $assets.packageFolders.PSObject.Properties.Name | Select-Object -First 1
+            $deps = Get-Content "$root/$project/*.deps.json" -Raw | ConvertFrom-Json
+            $libraries = @($assets.libraries.PSObject.Properties | Where-Object { $_.Value.type -eq 'package' }) + @($deps.libraries.PSObject.Properties | Where-Object { $_.Value.type -eq 'runtimepack' })
+            foreach ($library in $libraries) {
+              $name, $version = ($library.Name -replace '^runtimepack\.', '') -split '/'
+              $source = Join-Path $packages "$($name.ToLowerInvariant())/$version"
+              if (-not (Test-Path $source)) { throw "Package not found: $source" }
+              $source = (Resolve-Path $source).Path
+              foreach ($file in Get-ChildItem $source -File -Recurse | Where-Object { $_.Name -match 'license|notice' }) {
+                $destination = Join-Path "$root/licenses/$name" $file.FullName.Substring($source.Length)
+                New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
+                Copy-Item $file.FullName $destination
+              }
+            }
+          }
+
+      - name: Create zip
+        run: Compress-Archive artifacts/WeatherSchedule.Local "artifacts/WeatherSchedule.Local-$env:GITHUB_REF_NAME-win-x64.zip"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME "artifacts/WeatherSchedule.Local-$env:GITHUB_REF_NAME-win-x64.zip" --draft --verify-tag --title $env:GITHUB_REF_NAME --notes-file .github/release-notes.md --generate-notes
