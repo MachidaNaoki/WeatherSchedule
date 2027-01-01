@@ -172,7 +172,7 @@ public sealed class GoogleCalendarEventAdapter(
     private static LocationName? ToLocation(Event calendarEvent)
         => string.IsNullOrWhiteSpace(calendarEvent.Location) ? null : new LocationName(calendarEvent.Location);
 
-    private static WeatherWarningConditions ToWarningConditions(Event calendarEvent)
+    private static WeatherWarningConditions? ToWarningConditions(Event calendarEvent)
     {
         string? json = null;
         calendarEvent.ExtendedProperties?.Private__?.TryGetValue(WarningConditionsPropertyKey, out json);

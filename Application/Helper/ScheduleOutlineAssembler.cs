@@ -19,5 +19,5 @@ public static class ScheduleOutlineAssembler
     }
 
     private static ScheduleOutline ToOutline(ScheduleReadModel item)
-        => new(item.Id, item.Title, item.Period, DateWarningConditions.Create(item.Period, item.WarningConditions));
+        => new(item.Id, item.Title, item.Period, item.WarningConditions is null ? null : DateWarningConditions.Create(item.Period, item.WarningConditions));
 }

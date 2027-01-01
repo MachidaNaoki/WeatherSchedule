@@ -43,7 +43,7 @@ public class ScheduleUpdateViewModelTests
         var identity = new ScheduleIdentity(new ScheduleId(id), eTag);
         var title = new ScheduleTitle("元の予定");
         var period = new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)));
-        return new Schedule(identity, title, period, new LocationName("大阪"), new ScheduleDescription(""), new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
+        return new Schedule(identity, title, period, new LocationName("大阪"), new ScheduleDescription(""), null);
     }
 
     private static (ScheduleUpdateViewModel ViewModel, Mock<IScheduleRepository> RepositoryMock) CreateViewModel(
@@ -98,8 +98,19 @@ public class ScheduleUpdateViewModelTests
 
         repositoryMock.Verify(
             r => r.SaveAsync(It.Is<Schedule>(s => s.Title == expectedTitle && s.Period == expectedPeriod && s.Location == expectedLocation && s.Description == expectedDescription
-                && s.WarningConditions.Conditions.Count == 1 && s.WarningConditions.Conditions[new DayOffset(-1)].IsTriggered(WeatherCondition.Rain))),
+                && s.WarningConditions != null && s.WarningConditions.Conditions.Count == 1 && s.WarningConditions.Conditions[new DayOffset(-1)].IsTriggered(WeatherCondition.Rain))),
             Times.Once());
+    }
+
+    [Fact]
+    public async Task 警告条件の行が無い場合警告条件無しのnullで更新される()
+    {
+        var (titleDescription, period, location) = await CreateInputs();
+        var (viewModel, repositoryMock) = CreateViewModel(titleDescription, period, location, CreateWarningConditions(period));
+
+        await viewModel.UpdateButtonClickedCommand.ExecuteAsync(null);
+
+        repositoryMock.Verify(r => r.SaveAsync(It.Is<Schedule>(s => s.WarningConditions == null)), Times.Once());
     }
 
     [Fact]

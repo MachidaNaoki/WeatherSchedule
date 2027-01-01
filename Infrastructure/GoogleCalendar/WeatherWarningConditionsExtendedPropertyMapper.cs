@@ -5,9 +5,9 @@ namespace Infrastructure;
 
 public static class WeatherWarningConditionsExtendedPropertyMapper
 {
-    public static string? ToJson(WeatherWarningConditions warningConditions)
+    public static string? ToJson(WeatherWarningConditions? warningConditions)
     {
-        if (warningConditions.Conditions.Count == 0)
+        if (warningConditions is null)
         {
             return null;
         }
@@ -18,11 +18,11 @@ public static class WeatherWarningConditionsExtendedPropertyMapper
         return JsonSerializer.Serialize(raw);
     }
 
-    public static WeatherWarningConditions FromJson(string? json)
+    public static WeatherWarningConditions? FromJson(string? json)
     {
         if (json is null)
         {
-            return new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>());
+            return null;
         }
 
         var raw = JsonSerializer.Deserialize<Dictionary<int, string[]>>(json)!;

@@ -15,7 +15,7 @@ public class DeleteScheduleUseCaseTests
         new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
         new LocationName("東京"),
         new ScheduleDescription(""),
-        new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
+        null);
 
     [Fact]
     public async Task ScheduleIdentityを渡して実行すると成功しロードしたScheduleを削除して保存する()

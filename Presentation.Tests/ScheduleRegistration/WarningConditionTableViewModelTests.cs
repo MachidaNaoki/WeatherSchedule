@@ -139,4 +139,44 @@ public class WarningConditionTableViewModelTests
 
         Assert.True(Assert.IsType<WeatherWarningConditions>(result.Value).Conditions.ContainsKey(new DayOffset(0)));
     }
+
+    [Fact]
+    public void BuildWarningConditionsは条件が空の行だけだとEmptyを返す()
+    {
+        var table = CreateTable(CreatePeriod(new DateOnly(2026, 11, 23)));
+        AddRow(table, 0);
+        AddRow(table, 1);
+
+        var result = table.BuildWarningConditions();
+
+        Assert.IsType<EmptyWeatherWarningConditions>(result.Value);
+    }
+
+    [Fact]
+    public void LoadWarningConditionsに警告条件無しのnullを渡すと行を作らない()
+    {
+        var table = CreateTable(CreatePeriod(new DateOnly(2026, 11, 23)));
+
+        table.LoadWarningConditions(null);
+
+        Assert.Empty(table.WarningConditionRows);
+    }
+
+    [Fact]
+    public void LoadWarningConditionsに警告条件を渡すとOffsetと天気ごとに行を作る()
+    {
+        var table = CreateTable(CreatePeriod(new DateOnly(2026, 11, 23)));
+        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+        {
+            [new DayOffset(-1)] = new WarningConditionSet(new[] { WeatherCondition.Rain }),
+            [new DayOffset(0)] = new WarningConditionSet(new[] { WeatherCondition.Snow, WeatherCondition.Thunderstorm }),
+        });
+
+        table.LoadWarningConditions(warningConditions);
+
+        Assert.Equal(2, table.WarningConditionRows.Count);
+        var rowsByOffset = table.WarningConditionRows.ToDictionary(row => row.Offset);
+        Assert.True(rowsByOffset[new DayOffset(-1)].Conditions.SetEquals(new[] { WeatherCondition.Rain }));
+        Assert.True(rowsByOffset[new DayOffset(0)].Conditions.SetEquals(new[] { WeatherCondition.Snow, WeatherCondition.Thunderstorm }));
+    }
 }

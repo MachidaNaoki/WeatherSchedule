@@ -16,7 +16,7 @@ public class GetScheduleUseCaseTests
             new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 23)), new DateOnly(2026, 11, 23), new ScheduleTimeRange(new TimeOnly(10, 30), new TimeOnly(11, 30))),
             new LocationName("東京"),
             new ScheduleDescription("会議の詳細"),
-            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
+            null);
         var id = new ScheduleId("event-id-1");
         var queryRepositoryMock = new Mock<IScheduleDetailQueryRepository>();
         queryRepositoryMock.Setup(r => r.GetAsync(id)).ReturnsAsync((ScheduleDetailQueryResult)expected);

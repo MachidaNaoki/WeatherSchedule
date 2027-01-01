@@ -67,8 +67,22 @@ public class ScheduleRegistrationViewModelTests
 
         repositoryMock.Verify(
             r => r.AddAsync(It.Is<Schedule>(s => s.Title == expectedTitle && s.Period == expectedPeriod && s.Location == expectedLocation && s.Description == expectedDescription
-                && s.WarningConditions.Conditions.Count == 1 && s.WarningConditions.Conditions[new DayOffset(-1)].IsTriggered(WeatherCondition.Rain))),
+                && s.WarningConditions != null && s.WarningConditions.Conditions.Count == 1 && s.WarningConditions.Conditions[new DayOffset(-1)].IsTriggered(WeatherCondition.Rain))),
             Times.Once());
+    }
+
+    [Fact]
+    public async Task 警告条件の行が無い場合警告条件無しのnullで登録される()
+    {
+        var repositoryMock = new Mock<IScheduleRepository>();
+        repositoryMock.Setup(r => r.AddAsync(It.IsAny<Schedule>())).Returns(Task.CompletedTask);
+        var registerUseCase = new RegisterScheduleUseCase(repositoryMock.Object);
+        var (titleDescription, period, location) = await CreateInputs();
+        var viewModel = new ScheduleRegistrationViewModel(TestScopeFactory.Of(registerUseCase), titleDescription, period, location, CreateWarningConditions(period));
+
+        await viewModel.RegisterButtonClickedCommand.ExecuteAsync(null);
+
+        repositoryMock.Verify(r => r.AddAsync(It.Is<Schedule>(s => s.WarningConditions == null)), Times.Once());
     }
 
     [Fact]

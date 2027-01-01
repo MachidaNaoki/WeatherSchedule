@@ -7,10 +7,10 @@ public sealed class Schedule
     public SchedulePeriod Period { get; private set; }
     public LocationName? Location { get; private set; }
     public ScheduleDescription Description { get; private set; }
-    public WeatherWarningConditions WarningConditions { get; private set; }
+    public WeatherWarningConditions? WarningConditions { get; private set; }
     public bool IsDeleted { get; private set; }
 
-    public Schedule(ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions warningConditions)
+    public Schedule(ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions)
     {
         Title = title;
         Period = period;
@@ -19,7 +19,7 @@ public sealed class Schedule
         WarningConditions = warningConditions;
     }
 
-    public Schedule(ScheduleIdentity identity, ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions warningConditions)
+    public Schedule(ScheduleIdentity identity, ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions)
     {
         Identity = identity;
         Title = title;
@@ -29,7 +29,7 @@ public sealed class Schedule
         WarningConditions = warningConditions;
     }
 
-    public void Update(ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions warningConditions)
+    public void Update(ScheduleTitle? title, SchedulePeriod period, LocationName? location, ScheduleDescription description, WeatherWarningConditions? warningConditions)
     {
         Title = title;
         Period = period;

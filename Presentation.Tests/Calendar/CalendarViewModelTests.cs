@@ -25,7 +25,7 @@ public class CalendarViewModelTests
             new ScheduleTitle(title),
             new SchedulePeriod(new ScheduleStartDate(date), date, new ScheduleTimeRange(null, null)),
             location is null ? null : new LocationName(location),
-            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
+            null);
     }
 
     private static IReadOnlyList<ScheduleReadModel> NoSchedules() => Array.Empty<ScheduleReadModel>();

@@ -14,7 +14,7 @@ public class ScheduleLocationGroupingTests
             new ScheduleId(scheduleId),
             new ScheduleTitle(title),
             period,
-            DateWarningConditions.Create(period, warningConditions ?? new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>())));
+            warningConditions is null ? null : DateWarningConditions.Create(period, warningConditions));
     }
 
     [Fact]
