@@ -22,7 +22,7 @@ public class WeatherWarningBatchTests
     // ログイン済みで、東京だけが登録済みの状態にする。予定と天気はテストごとに渡す
     public WeatherWarningBatchTests()
     {
-        _authenticatorMock.Setup(a => a.IsLoggedInAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _authenticatorMock.Setup(a => a.GetLoginStatusAsync(It.IsAny<CancellationToken>())).ReturnsAsync((LoginStatus)new LoggedIn());
         _coordinatesMock.Setup(r => r.GetRegisteredCoordinatesAsync(It.IsAny<IReadOnlySet<LocationName>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlySet<LocationName> names, CancellationToken _) => names
                 .Where(name => name == new LocationName("東京"))
@@ -52,7 +52,7 @@ public class WeatherWarningBatchTests
 
     private WeatherWarningBatch CreateBatch()
         => new(
-            new IsLoggedInUseCase(_authenticatorMock.Object),
+            new CheckLoginStatusUseCase(_authenticatorMock.Object),
             new GetWeatherWarningTargetsUseCase(_scheduleSourceMock.Object, _coordinatesMock.Object),
             new NotifyWeatherWarningsUseCase(_weatherMock.Object, _notifierMock.Object),
             _output,
@@ -178,7 +178,7 @@ public class WeatherWarningBatchTests
     [Fact]
     public async Task 未ログインの場合は予定を取得せずエラー出力にログインを促す文を出して未ログインを返す()
     {
-        _authenticatorMock.Setup(a => a.IsLoggedInAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _authenticatorMock.Setup(a => a.GetLoginStatusAsync(It.IsAny<CancellationToken>())).ReturnsAsync((LoginStatus)new NotLoggedIn());
 
         var result = await CreateBatch().ExecuteAsync(Period);
 
@@ -195,9 +195,9 @@ public class WeatherWarningBatchTests
         string? outputBeforeLoginCheck = null;
         string? outputBeforeSchedules = null;
         string? outputBeforeWeather = null;
-        _authenticatorMock.Setup(a => a.IsLoggedInAsync(It.IsAny<CancellationToken>()))
+        _authenticatorMock.Setup(a => a.GetLoginStatusAsync(It.IsAny<CancellationToken>()))
             .Callback(() => outputBeforeLoginCheck = _output.ToString())
-            .ReturnsAsync(true);
+            .ReturnsAsync((LoginStatus)new LoggedIn());
         _scheduleSourceMock.Setup(l => l.ListAsync(It.IsAny<ScheduleRetrievalPeriod>(), It.IsAny<CancellationToken>()))
             .Callback(() => outputBeforeSchedules = _output.ToString())
             .ReturnsAsync(new[] { CreateRainWarningSchedule("会議A", "東京") });

@@ -1,3 +1,4 @@
+using Application;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Util.Store;
 using Infrastructure;
@@ -84,31 +85,31 @@ public class GoogleAccountAuthenticatorTests : IDisposable
     }
 
     [Fact]
-    public async Task トークンがキャッシュされていない場合IsLoggedInAsyncはfalseを返す()
+    public async Task トークンがキャッシュされていない場合GetLoginStatusAsyncはNotLoggedInを返す()
     {
         var authenticator = CreateAuthenticator();
 
-        Assert.False(await authenticator.IsLoggedInAsync(CancellationToken.None));
+        Assert.True(await authenticator.GetLoginStatusAsync(CancellationToken.None) is NotLoggedIn);
     }
 
     [Fact]
-    public async Task リフレッシュに成功する場合IsLoggedInAsyncはtrueを返す()
+    public async Task リフレッシュに成功する場合GetLoginStatusAsyncはLoggedInを返す()
     {
         StoreToken();
         SetUpTokenRefreshResponse();
         var authenticator = CreateAuthenticator();
 
-        Assert.True(await authenticator.IsLoggedInAsync(CancellationToken.None));
+        Assert.True(await authenticator.GetLoginStatusAsync(CancellationToken.None) is LoggedIn);
     }
 
     [Fact]
-    public async Task リフレッシュがinvalid_grantで失敗する場合IsLoggedInAsyncはfalseを返す()
+    public async Task リフレッシュがinvalid_grantで失敗する場合GetLoginStatusAsyncはNotLoggedInを返す()
     {
         StoreToken();
         SetUpTokenRefreshFailureResponse();
         var authenticator = CreateAuthenticator();
 
-        Assert.False(await authenticator.IsLoggedInAsync(CancellationToken.None));
+        Assert.True(await authenticator.GetLoginStatusAsync(CancellationToken.None) is NotLoggedIn);
     }
 
     [Fact]

@@ -62,7 +62,7 @@ public static class BatchRunner
 
         using var notificationRegistration = new WindowsAppNotificationRegistration();
         var batch = new WeatherWarningBatch(
-            scope.ServiceProvider.GetRequiredService<IIsLoggedInUseCase>(),
+            scope.ServiceProvider.GetRequiredService<ICheckLoginStatusUseCase>(),
             scope.ServiceProvider.GetRequiredService<IGetWeatherWarningTargetsUseCase>(),
             scope.ServiceProvider.GetRequiredService<INotifyWeatherWarningsUseCase>(),
             Console.Out,
@@ -80,7 +80,7 @@ public static class BatchRunner
         services.AddTransient<IGoogleCalendarRawEventListApi>(provider => provider.GetRequiredService<GoogleCalendarEventApiClient>());
         services.AddTransient<IScheduleWarningSourceQueryRepository, GoogleCalendarScheduleWarningSourceAdapter>();
         services.AddTransient<IWeatherWarningNotifier, WindowsAppNotificationWeatherWarningNotifier>();
-        services.AddTransient<IIsLoggedInUseCase, IsLoggedInUseCase>();
+        services.AddTransient<ICheckLoginStatusUseCase, CheckLoginStatusUseCase>();
         services.AddTransient<IGetWeatherWarningTargetsUseCase, GetWeatherWarningTargetsUseCase>();
         services.AddTransient<INotifyWeatherWarningsUseCase, NotifyWeatherWarningsUseCase>();
 

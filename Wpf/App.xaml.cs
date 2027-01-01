@@ -30,12 +30,19 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var isLoggedInUseCase = serviceProvider.GetRequiredService<IIsLoggedInUseCase>();
-        if (!await isLoggedInUseCase.ExecuteAsync(CancellationToken.None)
-            && !ShowLoginWaitingWindow(serviceProvider.GetRequiredService<ILoginUseCase>()))
+        var checkLoginStatusUseCase = serviceProvider.GetRequiredService<ICheckLoginStatusUseCase>();
+        var loginStatus = await checkLoginStatusUseCase.ExecuteAsync(CancellationToken.None);
+        switch (loginStatus)
         {
-            Shutdown();
-            return;
+            case LoggedIn:
+                break;
+            case NotLoggedIn:
+                if (!ShowLoginWaitingWindow(serviceProvider.GetRequiredService<ILoginUseCase>()))
+                {
+                    Shutdown();
+                    return;
+                }
+                break;
         }
 
         await ShowCalendarWindowAsync();
@@ -117,7 +124,7 @@ public partial class App : System.Windows.Application
         services.AddTransient<IRegisteredLocationCoordinateQueryRepository>(provider => provider.GetRequiredService<EfCoreRegisteredLocationCoordinatesQueryRepository>());
         services.AddTransient<ISingleCoordinateWeatherQueryRepository>(sp => sp.GetRequiredService<OpenMeteoWeatherAdapter>());
 
-        services.AddTransient<IIsLoggedInUseCase, IsLoggedInUseCase>();
+        services.AddTransient<ICheckLoginStatusUseCase, CheckLoginStatusUseCase>();
         services.AddTransient<ILoginUseCase, LoginUseCase>();
         services.AddTransient<ILogoutUseCase, LogoutUseCase>();
         services.AddTransient<ISearchLocationMastersUseCase, SearchLocationMastersUseCase>();
