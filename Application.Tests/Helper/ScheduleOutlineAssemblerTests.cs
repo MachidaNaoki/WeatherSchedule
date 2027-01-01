@@ -6,15 +6,13 @@ namespace Application.Tests;
 
 public class ScheduleOutlineAssemblerTests
 {
-    private static readonly WeatherWarningConditions NoWarningConditions = new(new Dictionary<DayOffset, WarningConditionSet>());
-
     private static ScheduleReadModel CreateReadModel(string scheduleId, LocationName? location, WeatherWarningConditions? warningConditions = null)
         => new(
             new ScheduleId(scheduleId),
             new ScheduleTitle("会議"),
             new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 8)), new DateOnly(2026, 12, 8), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
             location,
-            warningConditions ?? NoWarningConditions);
+            warningConditions);
 
     [Fact]
     public void 場所の無い予定はNoLocationSchedulesに場所のある予定は場所名毎にLocatedSchedulesにグルーピングされてまとめられる()
@@ -81,8 +79,20 @@ public class ScheduleOutlineAssemblerTests
         var (noLocationSchedules, _) = ScheduleOutlineAssembler.Assemble(items);
 
         var outline = Assert.Single(noLocationSchedules!.Outlines);
+        Assert.NotNull(outline.WarningConditions);
         var warningCondition = Assert.Single(outline.WarningConditions.Conditions);
         Assert.Equal(new WarningJudgmentDate(new DateOnly(2026, 12, 7)), warningCondition.Key);
         Assert.True(warningCondition.Value.Value.SetEquals(new[] { WeatherCondition.Rain }));
+    }
+
+    [Fact]
+    public void ReadModelの警告条件がnullの場合はOutlineの警告条件もnullになる()
+    {
+        var items = new[] { CreateReadModel("event-1", null, null) };
+
+        var (noLocationSchedules, _) = ScheduleOutlineAssembler.Assemble(items);
+
+        var outline = Assert.Single(noLocationSchedules!.Outlines);
+        Assert.Null(outline.WarningConditions);
     }
 }

@@ -22,7 +22,7 @@ public class UpdateScheduleUseCaseTests
         new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 11, 21)), new DateOnly(2026, 11, 21), new ScheduleTimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0))),
         new LocationName("東京"),
         new ScheduleDescription("会議の詳細"),
-        new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>()));
+        null);
 
     private static Task<UpdateScheduleResult> ExecuteAsync(Mock<IScheduleRepository> repositoryMock, LocationName? location = null)
         => new UpdateScheduleUseCase(repositoryMock.Object).ExecuteAsync(

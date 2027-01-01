@@ -19,7 +19,14 @@ public sealed record DateWarningConditions
         return new DateWarningConditions(conditions);
     }
 
+    public WeatherWarningReason? FindWarningReason(IReadOnlyDictionary<DateOnly, WeatherCondition> weathersByDate)
+    {
+        var triggered = Conditions
+            .Where(pair => weathersByDate.TryGetValue(pair.Key.Value, out var weather) && pair.Value.IsTriggered(weather))
+            .ToDictionary(pair => pair.Key, pair => weathersByDate[pair.Key.Value]);
+        return triggered.Count > 0 ? new WeatherWarningReason(triggered) : null;
+    }
+
     public bool IsTriggered(IReadOnlyDictionary<DateOnly, WeatherCondition> weathersByDate)
-        => Conditions.Any(pair =>
-            weathersByDate.TryGetValue(pair.Key.Value, out var weather) && pair.Value.IsTriggered(weather));
+        => FindWarningReason(weathersByDate) is not null;
 }

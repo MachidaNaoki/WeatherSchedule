@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/MachidaNaoki/WeatherSchedule/actions/workflows/ci.yml/badge.svg)](https://github.com/MachidaNaoki/WeatherSchedule/actions/workflows/ci.yml)
 
-Google カレンダーの予定に、その場所・日付の天気予報を重ねて表示し、悪天候と重なる予定を警告する Windows デスクトップアプリです。
+Google カレンダーの予定に、その場所・日付の天気予報を重ねて表示し、悪天候と重なる予定を警告する Windows デスクトップアプリです。画面を開かなくても、バッチとして実行すれば警告を Windows の通知で受け取れます。
 
 設計手法の学習を兼ねたプロジェクトで、Clean Architecture と TDD で開発しています。
 
@@ -23,12 +23,17 @@ WeatherSchedule は、Google カレンダーの予定と、その場所・日付
 - **場所ごとの天気つきカレンダー**: 1 週間分の予定を場所ごとの行に並べ、各日の天気予報をアイコンで表示します。位置情報を登録していない場所の予定は、下の段にまとめて表示します。
 - **天気警告**: 予定ごとに「どの日の、どの天気なら警告するか」を設定できます。条件に当たった予定は赤く表示します。
   - 例: ハイキングは「当日の雨・雪・雷・霧」に加えて「前日の雨・雪」(登山道がぬかるむため)で警告する
+- **警告通知バッチ**: 指定した期間の予定を天気予報と照合し、条件に当たった予定を Windows のトースト通知で知らせます。通知には、予定のタイトル・期間・場所と、警告の理由(どの日がどの天気か)を表示します。使い方は「[警告通知バッチを使う](#警告通知バッチを使う)」を見てください。
 - **予定の登録・更新・削除**: Google カレンダーの予定を直接読み書きします。
 - **場所の管理**: 場所名と緯度・経度を登録し、天気予報の取得に使います。
 
 | 予定の編集(警告条件の設定) | 場所の管理 |
 |---|---|
 | ![予定の編集画面](docs/images/schedule-edit.png) | ![場所管理画面](docs/images/location-master-list.png) |
+
+| 警告通知バッチの通知 |
+|---|
+| ![警告通知バッチのトースト通知](docs/images/weather-warning-toast.png) |
 
 ### 現状の制限
 
@@ -45,6 +50,7 @@ WeatherSchedule は、Google カレンダーの予定と、その場所・日付
 | 永続化 | Entity Framework Core + SQLite(場所マスタ・認証トークン・天気のキャッシュ) | シングルユーザーでの利用が前提で、DB サーバーの要らない組み込み型データベースで十分。データアクセスは Entity Framework Core で抽象化し、永続化処理の実装負担を減らす。 |
 | 外部 API(予定) | Google Calendar API | 利用者の多い Google カレンダーと連携すれば、既存の予定管理環境をそのまま使え、幅広いユーザーが導入しやすい。 |
 | 外部 API(天気) | Open-Meteo | API キーの取得・管理が不要で、予報と過去の気象データを同じ形式のリクエスト・レスポンスで取得できる。 |
+| 通知 | Windows App SDK(トースト通知) | Microsoft 標準の通知 API で、インストーラーを使わない exe からもトースト通知を出せる。ランタイムを出力に含められるため、別途インストールしなくても動く。 |
 | 認証 | Google OAuth 2.0(Google.Apis.Auth) | Google Calendar API へのアクセスに必要な認可を、Google 標準の OAuth 2.0 で行う。 |
 | 共用体の網羅検査 | Sundew.DiscriminatedUnions | switch 文の網羅性をアナライザー(SDU0001)で検査し、共用体に状態を追加したときの処理漏れを検出できる。 |
 | テスト | xUnit / Moq / WireMock.Net | Moq で依存関係を差し替えて個々の処理を検証し、外部 API 連携は WireMock.Net で HTTP 通信を含めて検証する。 |
@@ -52,17 +58,21 @@ WeatherSchedule は、Google カレンダーの予定と、その場所・日付
 
 ## アーキテクチャ
 
-中心は業務ルールを持つドメインで、外側ほど技術の詳細に近くなります。依存は常に内側に向かい、アプリの外にあるもの(利用者、外部 API、DB)とやり取りするのは一番外側の部品だけです。
+中心は業務ルールを持つドメインで、外側ほど技術の詳細に近くなります。依存は常に内側に向かい、アプリの外にあるもの(利用者、スケジューラ、外部 API、DB、Windows の通知)とやり取りするのは一番外側の部品だけです。
 
 ```mermaid
 flowchart TB
     User(["利用者"])
+    Scheduler(["スケジューラ<br/>(タスク スケジューラ等)"])
     GCal[("Google Calendar API")]
     OM[("Open-Meteo API")]
     Db[("SQLite")]
+    Toast(["Windows の通知"])
 
     subgraph FD["フレームワーク・ドライバ"]
         View["View<br/>(WPF)"]
+        Batch["Batch"]
+        Sdk["Windows App SDK"]
         Cache["Cache"]
         Client["API Client<br/>(Google SDK・HTTP)"]
         Ef["EF Core"]
@@ -71,9 +81,11 @@ flowchart TB
             VM["ViewModel"]
             Repo["Repository<br/>QueryRepository<br/>(EF Core)"]
             Adapter["Adapter<br/>(ACL)"]
+            Notifier["Notifier"]
 
             subgraph UC["ユースケース"]
-                UseCase["UseCase"]
+                ScreenUC["画面用の UseCase"]
+                BatchUC["バッチ用の UseCase"]
 
                 subgraph EN["ドメイン"]
                     Schedule["予定"]
@@ -85,14 +97,17 @@ flowchart TB
     end
 
     User <--> View
-    Repo ~~~ VM
-    Repo ~~~ Location
-    View --> VM --> UseCase
-    UseCase --> Schedule
-    UseCase --> Warning
-    UseCase --> Location
-    UseCase --> Repo
-    UseCase --> Adapter
+    View --> VM --> ScreenUC
+    Scheduler --> Batch --> BatchUC
+    ScreenUC --> Schedule
+    ScreenUC --> Location
+    ScreenUC --> Warning
+    BatchUC --> Warning
+    ScreenUC ---> Repo
+    ScreenUC ---> Adapter
+    BatchUC ---> Repo
+    BatchUC ---> Adapter
+    BatchUC --> Notifier --> Sdk --> Toast
     Adapter --> Client
     Adapter --> Cache --> Client
     Client --> GCal
@@ -102,14 +117,16 @@ flowchart TB
     Ef --> Db
 ```
 
-矢印は呼び出し・通信の流れです。外側の部品を呼ぶ箇所はインターフェースを通しているため、コードの依存は常に内側に向かいます。図の各層は、プロジェクトと次のように対応します。
+矢印は呼び出し・通信の流れです。画面は利用者が操作し、バッチはスケジューラから定期的に起動する使い方を想定しています。外側の部品を呼ぶ箇所はインターフェースを通しているため、コードの依存は常に内側に向かいます。図の各層は、プロジェクトと次のように対応します。
 
 | 図の層 | プロジェクト |
 |---|---|
 | ドメイン | `Domain` |
 | ユースケース | `Application` |
-| インターフェースアダプタ | `Presentation`(ViewModel)、`Infrastructure`(Repository・Adapter) |
-| フレームワーク・ドライバ | `Wpf`(View・DI 合成ルート)、`Infrastructure`(Cache・API Client・EF Core) |
+| インターフェースアダプタ | `Presentation`(ViewModel)、`Infrastructure`(Repository・Adapter)、`Infrastructure.WindowsNotification`(Notifier) |
+| フレームワーク・ドライバ | `Wpf`(View・DI 合成ルート)、`Batch`、`Infrastructure`(Cache・API Client・EF Core)、`Infrastructure.WindowsNotification`(Windows App SDK) |
+
+exe は、画面の `WeatherSchedule.exe` とバッチの `WeatherSchedule.Batch.exe` の 2 つです。互いに依存せず、Google カレンダーの予定とローカルの DB を共有します。
 
 ### Domain: 業務ルール
 
@@ -123,10 +140,11 @@ flowchart TB
 
 ### 外側の部品
 
-- **UseCase**: カレンダー画面の表示用に、予定を場所ごとにまとめ、ドメインの警告条件で判定した警告の有無を付けて返します。
+- **UseCase**: カレンダー画面の表示用に、予定を場所ごとにまとめ、ドメインの警告条件で判定した警告の有無を付けて返します。バッチ用には、照合する予定を選ぶものと、天気と照合して警告条件に当たった予定を Notifier に渡すものに分けます。バッチは、その経過をコンソールに表示します。
 - **ViewModel**: 画面の状態と操作を持ちます。WPF には依存しません。
 - **Repository / QueryRepository**: ドメイン・ユースケースが定めたインターフェースを、EF Core で SQLite を読み書きして実装します(場所マスタ)。
 - **Adapter(ACL)**: ドメイン・ユースケースが定めたインターフェースを、外部 API を呼んで実装します(予定・天気)。SDK・HTTP の型とドメインの型を変換し、外部の都合が内側に入り込まないようにします。
+- **Notifier**: ユースケースが定めたインターフェースを、Windows のトースト通知で実装します。通知の文面もここで組み立てます。
 - **API Client**: SDK や HTTP を呼びます。業務の知識は持ちません。
 - **Cache**: 天気の応答だけを SQLite にキャッシュします。予定はキャッシュせず、毎回 Google カレンダーから取得します。
 
@@ -152,7 +170,7 @@ flowchart TB
 
 ## テスト
 
-TDD で、テストを先に書いてから実装しています。テストプロジェクトは `Domain.Tests` / `Application.Tests` / `Infrastructure.Tests` / `Presentation.Tests` で、本体と同じディレクトリ構成にしています。
+TDD で、テストを先に書いてから実装しています。テストプロジェクトは `Domain.Tests` / `Application.Tests` / `Infrastructure.Tests` / `Infrastructure.WindowsNotification.Tests` / `Presentation.Tests` / `Batch.Tests` で、本体と同じディレクトリ構成にしています。
 
 テストダブルは「外部との接続が必要か」で使い分けています。
 
@@ -170,14 +188,13 @@ dotnet test WeatherSchedule.slnx
 
 ## 今後の予定
 
-- **警告通知バッチ**: 定期的に予定と天気を照合し、警告があれば通知する(今はアプリを開かないと警告に気づけないため)
 - **繰り返し予定への対応**: Google カレンダーの繰り返し予定も、各回ごとに天気を照合して警告できるようにする
 - **警告条件・表示情報の追加**: 警告の条件にできる天気の種類と、予定に表示する天気の情報を増やす
 - **Web 化**: ブラウザから使えるようにする
 - **スマホアプリ化**: 外出先でも予定と警告を確認できるようにする
 - **AI による代替予定の提案**: 警告が出た予定について、天気に合わせた代わりの予定を AI が提案する
 
-業務ルール(Domain)とユースケース(Application)を画面や外部 API から切り離しているため、通知バッチ・Web・スマホ対応は、既存の Domain・Application を再利用し、外側の層を追加する形で実装できる想定です。
+業務ルール(Domain)とユースケース(Application)を画面や外部 API から切り離しているため、警告通知バッチは、既存の警告条件の判定や天気の取得を再利用し、バッチ用の UseCase と外側の部品を足して実装しました。Web・スマホ対応も、同じように既存の Domain・Application を再利用し、外側の層を追加する形で実装できる想定です。
 
 ## ローカルで動かす場合
 
@@ -185,7 +202,7 @@ dotnet test WeatherSchedule.slnx
 
 ### 必要なもの
 
-- Windows
+- Windows 10 バージョン 2004 以降(64 ビット)
 - .NET 11 SDK
 - Google アカウント
 
@@ -203,7 +220,49 @@ dotnet test WeatherSchedule.slnx
 5. ダウンロードした JSON を `client_secret.json` という名前で、`%LOCALAPPDATA%\WeatherSchedule\` フォルダに置く(フォルダが無ければ作る)
    - 例: `C:\Users\<ユーザー名>\AppData\Local\WeatherSchedule\client_secret.json`
    - データベース(`weatherschedule.db`)も同じフォルダに、初回起動時に自動で作られる
-6. `WeatherSchedule.exe` を起動する。初回はブラウザが開くので、Google アカウントでログインしてカレンダーへのアクセスを許可する
+6. `Wpf\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動する。初回はブラウザが開くので、Google アカウントでログインしてカレンダーへのアクセスを許可する
+
+### 警告通知バッチを使う
+
+先に画面を起動して、Google アカウントでのログイン、場所の登録、予定への警告条件の設定を済ませておきます。
+
+`Batch\bin\Debug\net11.0-windows10.0.19041.0\win-x64\` にできる `WeatherSchedule.Batch.exe` に、照合する期間の開始日と最終日を `yyyy-MM-dd` で指定します。最終日も期間に含みます。
+
+```powershell
+.\WeatherSchedule.Batch.exe 2026-12-29 2027-01-04
+```
+
+実行の経過はコンソールに表示します。警告の有無と内容は、天気データの出典へのリンクを付けられる通知だけで知らせます。
+
+```text
+対象期間: 2026-12-29～2027-01-04
+ログインを確認しています...
+予定を取得しています...
+場所が未登録のため対象外:
+  大阪
+2件の予定を天気予報と照合しています...
+照合が終わりました。警告する予定がある場合は、Windows の通知でお知らせします
+```
+
+引数の誤り、未ログイン、想定外のエラーのメッセージは、標準エラー出力に出します。
+
+終了コードは次のとおりです。
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 正常に終わった(警告する予定が無かった場合も含む) |
+| 1 | 通信の失敗など、想定外のエラーが起きた |
+| 2 | 引数に誤りがある |
+| 3 | Google アカウントにログインしていない |
+
+バッチ自身は定期実行の機能を持ちません。毎日実行するには、次のようなスクリプトを `.ps1` ファイルに保存し、Windows のタスク スケジューラに登録します。今日から 7 日間を照合し、バッチの終了コードをそのまま返す例です。
+
+```powershell
+$start = (Get-Date).ToString('yyyy-MM-dd')
+$end = (Get-Date).AddDays(6).ToString('yyyy-MM-dd')
+& 'C:\<配置したフォルダ>\WeatherSchedule.Batch.exe' $start $end
+exit $LASTEXITCODE
+```
 
 ## データの扱い
 
@@ -212,6 +271,7 @@ dotnet test WeatherSchedule.slnx
 - **アクセスする情報**: Google カレンダーの予定(タイトル・日時・場所・説明・警告条件)です。求める権限は、自分が所有するカレンダーの予定の表示と編集(`calendar.events.owned`)だけです。
 - **使い道**: 予定の表示・編集と、天気の警告にだけ使います。警告条件は、Google カレンダーの予定に書き込みます。
 - **PC に保存するもの**: 取得した予定は保存しません。認証トークンは、Windows の機能(DPAPI)で暗号化して、PC 内のデータベースに保存します。元に戻せるのは、同じ PC の同じ Windows ユーザーだけです。ほかに、登録した場所と、天気のキャッシュを保存します。
+- **通知**: 警告通知バッチの通知には、予定のタイトル・期間・場所を表示します。通知は、Windows の通知センターにも残ります。
 - **外部への送信**: 予定を、開発者や第三者のサーバーには送りません。Open-Meteo に送るのは、場所の緯度・経度と日付だけです。
 - **削除**: ログアウトすると、認証トークンを無効にして削除します。登録した場所も消すには、アプリを終了してから `weatherschedule.db` を削除します。アプリのアクセスは、[Google アカウントの設定](https://myaccount.google.com/connections)からも取り消せます。
 

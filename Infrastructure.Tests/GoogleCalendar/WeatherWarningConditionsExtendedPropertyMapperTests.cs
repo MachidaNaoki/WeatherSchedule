@@ -7,9 +7,9 @@ namespace Infrastructure.Tests;
 public class WeatherWarningConditionsExtendedPropertyMapperTests
 {
     [Fact]
-    public void 警告条件が空の場合ToJsonはnullを返す()
+    public void 警告条件がnullの場合ToJsonはnullを返す()
     {
-        var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>());
+        WeatherWarningConditions? warningConditions = null;
 
         var result = WeatherWarningConditionsExtendedPropertyMapper.ToJson(warningConditions);
 
@@ -60,6 +60,7 @@ public class WeatherWarningConditionsExtendedPropertyMapperTests
     public void 固定の文字列はFromJsonで天候に戻る(string json, WeatherCondition expected)
     {
         var result = WeatherWarningConditionsExtendedPropertyMapper.FromJson($$"""{"0":["{{json}}"]}""");
+        Assert.NotNull(result);
 
         WarningConditionAssert.SameConditions(
             new Dictionary<DayOffset, WarningConditionSet>
@@ -87,15 +88,16 @@ public class WeatherWarningConditionsExtendedPropertyMapperTests
 
         var json = WeatherWarningConditionsExtendedPropertyMapper.ToJson(warningConditions);
         var result = WeatherWarningConditionsExtendedPropertyMapper.FromJson(json);
+        Assert.NotNull(result);
 
         WarningConditionAssert.SameConditions(warningConditions.Conditions, result.Conditions);
     }
 
     [Fact]
-    public void nullをFromJsonすると空の警告条件になる()
+    public void nullをFromJsonするとnullになる()
     {
         var result = WeatherWarningConditionsExtendedPropertyMapper.FromJson(null);
 
-        Assert.Empty(result.Conditions);
+        Assert.Null(result);
     }
 }

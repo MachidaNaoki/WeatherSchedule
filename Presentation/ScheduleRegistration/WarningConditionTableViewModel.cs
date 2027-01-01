@@ -31,8 +31,13 @@ public partial class WarningConditionTableViewModel : ObservableObject
 
     public IReadOnlyList<DateOnly> JudgmentDates => WarningConditionRows.Select(row => row.JudgmentDate.Value).ToList();
 
-    public void LoadWarningConditions(WeatherWarningConditions warningConditions)
+    public void LoadWarningConditions(WeatherWarningConditions? warningConditions)
     {
+        if (warningConditions is null)
+        {
+            return;
+        }
+
         foreach (var (offset, conditions) in warningConditions.Conditions)
         {
             AddRow(offset, conditions.Value);
@@ -57,7 +62,11 @@ public partial class WarningConditionTableViewModel : ObservableObject
         }
 
         var dictionary = nonEmptyConditions.ToDictionary(x => x.Offset, x => new WarningConditionSet(x.Conditions));
-        return new WeatherWarningConditions(dictionary);
+        return WeatherWarningConditions.Create(dictionary) switch
+        {
+            WeatherWarningConditions created => created,
+            EmptyWeatherWarningConditions empty => empty,
+        };
     }
 
     private void AddRow(DayOffset offset, IEnumerable<WeatherCondition> conditions)
@@ -86,4 +95,4 @@ public partial class WarningConditionTableViewModel : ObservableObject
 
 public sealed record WarningConditionInputDuplicateOffset;
 
-public union WarningConditionInputResult(WeatherWarningConditions, WarningConditionInputDuplicateOffset);
+public union WarningConditionInputResult(WeatherWarningConditions, EmptyWeatherWarningConditions, WarningConditionInputDuplicateOffset);

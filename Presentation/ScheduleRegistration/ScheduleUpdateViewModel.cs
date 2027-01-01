@@ -45,11 +45,12 @@ public partial class ScheduleUpdateViewModel(
             case WeatherWarningConditions created:
                 warningConditionsValue = created;
                 break;
+            case EmptyWeatherWarningConditions:
+                break;
             case WarningConditionInputDuplicateOffset:
                 UpdateFailed?.Invoke(this, "警告条件の日付が重複しています。");
                 return;
         }
-        warningConditionsValue = warningConditionsValue ?? throw new UnreachableException();
 
         var title = titleDescriptionInput.BuildTitle();
         var location = locationInput.BuildLocation();

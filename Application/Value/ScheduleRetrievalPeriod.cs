@@ -30,6 +30,14 @@ public sealed record ScheduleRetrievalPeriod
         End = end;
     }
 
+    // 最終日を含む期間を作る。日時に直してから比べると、最終日が開始日の前日のときに開始と終了が同じになって見逃すため、日付のまま比べる
+    public static ScheduleRetrievalPeriodResult CreateFromDates(DateOnly startDate, DateOnly lastDate)
+        => startDate > lastDate
+            ? new ScheduleRetrievalPeriodStartAfterEnd()
+            : new ScheduleRetrievalPeriod(
+                startDate.ToDateTime(TimeOnly.MinValue),
+                lastDate.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
     private static IEnumerable<DateOnly> EnumerateDates(DateOnly startDate, DateOnly endDate)
     {
         for (var date = startDate; date <= endDate; date = date.AddDays(1))
@@ -38,3 +46,7 @@ public sealed record ScheduleRetrievalPeriod
         }
     }
 }
+
+public sealed record ScheduleRetrievalPeriodStartAfterEnd;
+
+public union ScheduleRetrievalPeriodResult(ScheduleRetrievalPeriod, ScheduleRetrievalPeriodStartAfterEnd);

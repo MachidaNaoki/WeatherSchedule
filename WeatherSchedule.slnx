@@ -6,9 +6,13 @@
   </Configurations>
   <Project Path="Application.Tests/Application.Tests.csproj" />
   <Project Path="Application/Application.csproj" />
+  <Project Path="Batch.Tests/Batch.Tests.csproj" />
+  <Project Path="Batch/Batch.csproj" />
   <Project Path="Domain.Tests/Domain.Tests.csproj" />
   <Project Path="Domain/Domain.csproj" />
   <Project Path="Infrastructure.Tests/Infrastructure.Tests.csproj" />
+  <Project Path="Infrastructure.WindowsNotification.Tests/Infrastructure.WindowsNotification.Tests.csproj" />
+  <Project Path="Infrastructure.WindowsNotification/Infrastructure.WindowsNotification.csproj" />
   <Project Path="Infrastructure/Infrastructure.csproj" />
   <Project Path="Presentation.Tests/Presentation.Tests.csproj" />
   <Project Path="Presentation/Presentation.csproj" />

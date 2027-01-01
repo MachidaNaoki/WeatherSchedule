@@ -14,7 +14,7 @@ public class ScheduleOutlinesTests
             new ScheduleId(scheduleId),
             new ScheduleTitle("会議"),
             period,
-            DateWarningConditions.Create(period, warningConditions ?? new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>())));
+            warningConditions is null ? null : DateWarningConditions.Create(period, warningConditions));
     }
 
     [Fact]
@@ -64,5 +64,21 @@ public class ScheduleOutlinesTests
                 new(new DateOnly(2026, 12, 9)),
             },
             outlines.WarningDates);
+    }
+
+    [Fact]
+    public void WarningDatesは警告条件がnullの予定を判定日に含めない()
+    {
+        var outline1 = CreateOutline(
+            "event-1",
+            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
+            {
+                [new DayOffset(0)] = new WarningConditionSet(new[] { WeatherCondition.Rain }),
+            }),
+            new DateOnly(2026, 12, 8));
+        var outline2 = CreateOutline("event-2", null, new DateOnly(2026, 12, 10));
+        var outlines = new ScheduleOutlines(new[] { outline1, outline2 });
+
+        Assert.Equal(new HashSet<WarningJudgmentDate> { new(new DateOnly(2026, 12, 8)) }, outlines.WarningDates);
     }
 }

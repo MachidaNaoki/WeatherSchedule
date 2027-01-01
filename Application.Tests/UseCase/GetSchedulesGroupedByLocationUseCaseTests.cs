@@ -25,11 +25,8 @@ public class GetSchedulesGroupedByLocationUseCaseTests
             new ScheduleTitle(summary),
             period,
             location is null ? null : new LocationName(location),
-            warningConditions ?? EmptyWarningConditions());
+            warningConditions);
     }
-
-    private static WeatherWarningConditions EmptyWarningConditions() =>
-        new(new Dictionary<DayOffset, WarningConditionSet>());
 
     private static HashSet<DateOnly> EnumerateDates(DateOnly startDate, DateOnly endDate)
     {

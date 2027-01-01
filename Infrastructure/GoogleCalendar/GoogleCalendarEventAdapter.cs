@@ -3,6 +3,7 @@ using Application;
 using Domain;
 using Google;
 using Google.Apis.Calendar.v3.Data;
+using static Infrastructure.GoogleCalendarEventConverter;
 
 namespace Infrastructure;
 
@@ -10,9 +11,6 @@ public sealed class GoogleCalendarEventAdapter(
     IGoogleCalendarRawEventListApi listApi, IGoogleCalendarRawEventGetApi getApi, IGoogleCalendarRawEventWriteApi writeApi)
     : IScheduleListQueryRepository, IScheduleDetailQueryRepository, IScheduleRepository
 {
-    private const string DateFormat = "yyyy-MM-dd";
-    private const string WarningConditionsPropertyKey = "weatherWarningConditions";
-
     // Google Calendar SDKは失敗を例外(GoogleApiException)で通知する。対象の削除済み(404)・更新済み(412)は業務上起こり得る
     // 想定内の失敗なので、ここ(外部SDKとの境目)でだけcatchして結果の型に変える。集約の読み書きでは、どちらも「他で変更された」として扱う。それ以外の失敗は想定外として、catchせずそのまま通す。
 
@@ -21,10 +19,6 @@ public sealed class GoogleCalendarEventAdapter(
         var items = await listApi.ListAsync(period.Start, period.End, cancellationToken);
         return ExcludeRecurringEvents(items).Select(ToReadModel).ToList();
     }
-
-    // 繰り返し予定は未対応のため意図的に除外する
-    private static IEnumerable<Event> ExcludeRecurringEvents(IEnumerable<Event> items)
-        => items.Where(item => item.RecurringEventId is null);
 
     public async Task<ScheduleDetailQueryResult> GetAsync(ScheduleId id)
     {
@@ -159,41 +153,5 @@ public sealed class GoogleCalendarEventAdapter(
                     Private__ = new Dictionary<string, string> { [WarningConditionsPropertyKey] = warningConditionsJson },
                 },
         };
-    }
-
-    // Google Calendarのタイトル無しの予定はSummaryがnullで届くため、空と同じくタイトル無し(null)にする。
-    private static ScheduleTitle? ToTitle(Event calendarEvent)
-        => ScheduleTitle.Create(calendarEvent.Summary ?? string.Empty) switch
-        {
-            ScheduleTitle title => title,
-            EmptyScheduleTitle => null,
-        };
-
-    private static LocationName? ToLocation(Event calendarEvent)
-        => string.IsNullOrWhiteSpace(calendarEvent.Location) ? null : new LocationName(calendarEvent.Location);
-
-    private static WeatherWarningConditions ToWarningConditions(Event calendarEvent)
-    {
-        string? json = null;
-        calendarEvent.ExtendedProperties?.Private__?.TryGetValue(WarningConditionsPropertyKey, out json);
-        return WeatherWarningConditionsExtendedPropertyMapper.FromJson(json);
-    }
-
-    private static SchedulePeriod ToPeriod(Event calendarEvent)
-    {
-        if (calendarEvent.Start.Date is not null)
-        {
-            // Google Calendarの終日予定はEnd.Dateが排他的(翌日)のため、1日前にして内包的な終了日にする。
-            var startDate = DateOnly.ParseExact(calendarEvent.Start.Date, DateFormat);
-            var endDate = DateOnly.ParseExact(calendarEvent.End.Date!, DateFormat).AddDays(-1);
-            return new SchedulePeriod(new ScheduleStartDate(startDate), endDate, new ScheduleTimeRange(null, null));
-        }
-
-        var startDateTime = calendarEvent.Start.DateTimeDateTimeOffset!.Value.DateTime;
-        var endDateTime = calendarEvent.End.DateTimeDateTimeOffset!.Value.DateTime;
-        return new SchedulePeriod(
-            new ScheduleStartDate(DateOnly.FromDateTime(startDateTime)),
-            DateOnly.FromDateTime(endDateTime),
-            new ScheduleTimeRange(TimeOnly.FromDateTime(startDateTime), TimeOnly.FromDateTime(endDateTime)));
     }
 }
