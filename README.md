@@ -65,7 +65,7 @@ WeatherSchedule は、予定と、その場所・日付の天気予報を突き�
 | 認証(Google カレンダー版) | Google OAuth 2.0(Google.Apis.Auth) | Google Calendar API へのアクセスに必要な認可を、Google 標準の OAuth 2.0 で行う。 |
 | 共用体の網羅検査 | Sundew.DiscriminatedUnions | switch 文の網羅性をアナライザー(SDU0001)で検査し、共用体に状態を追加したときの処理漏れを検出できる。 |
 | テスト | xUnit / Moq / WireMock.Net | Moq で依存関係を差し替えて個々の処理を検証し、外部 API 連携は WireMock.Net で HTTP 通信を含めて検証する。 |
-| CI | GitHub Actions | push・Pull Request のたびにビルドとテストを自動実行し、変更による不具合や既存機能への影響を継続的に検出する。 |
+| CI / CD | GitHub Actions | push・Pull Request のたびにビルドとテストを自動実行し、変更による不具合や既存機能への影響を継続的に検出する。バージョンのタグを付けると、ローカル版をビルドし、GitHub Releases に下書きとして登録する。 |
 
 ## アーキテクチャ
 
@@ -216,29 +216,34 @@ dotnet test WeatherSchedule.slnx
 
 ## 動かし方
 
-ビルド済みのアプリの配布は、まだ行っていません。どちらの版も、ソースコードからビルドして動かします。
+どちらの版も、Windows 10 バージョン 2004 以降(64 ビット)で動きます。
 
-### 必要なもの
+### ローカル版を使う
 
-- Windows 10 バージョン 2004 以降(64 ビット)
-- .NET 11 SDK
-- Google アカウント(Google カレンダー版だけ)
+.NET のインストールも、事前の設定も、ログインも要りません。
 
-### ビルド
+1. [Releases](https://github.com/MachidaNaoki/WeatherSchedule/releases) から `WeatherSchedule.Local-v<バージョン>-win-x64.zip` をダウンロードして展開する
+2. `WeatherSchedule.Local\Desktop\` にある `WeatherSchedule.exe` を起動する
+
+exe にはコード署名をしていないため、初回の起動時に「Windows によって PC が保護されました」と表示されることがあります。その場合は、上の Releases からダウンロードしたものであることを確かめてから、「詳細情報」→「実行」を選びます。
+
+同梱している .NET と Windows App SDK などには、Microsoft のライセンス条項が適用される部品があります。ダウンロードして使う場合は、[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) に書かれた条項に同意したものとします。
+
+データベース(`weatherschedule.db`)は、`%LOCALAPPDATA%\WeatherSchedule.Local\` フォルダに、初回起動時に自動で作られます。
+
+### ソースコードからビルドする
+
+.NET 11 SDK が必要です。
 
 ```powershell
 dotnet build WeatherSchedule.slnx
 ```
 
-### ローカル版を使う
-
-`Local\Desktop.Local\bin\Debug\net11.0-windows\` にできる `WeatherSchedule.exe` を起動します。事前の設定もログインも要りません。
-
-データベース(`weatherschedule.db`)は、`%LOCALAPPDATA%\WeatherSchedule.Local\` フォルダに、初回起動時に自動で作られます。
+ローカル版の `WeatherSchedule.exe` は、`Local\Desktop.Local\bin\Debug\net11.0-windows\` にできます。
 
 ### Google カレンダー版を使う
 
-Google の OAuth 審査を受けていないため、自分で Google Cloud の OAuth クライアントを用意する必要があります。
+Google アカウントが必要です。また、Google の OAuth 審査を受けていないため、自分で Google Cloud の OAuth クライアントを用意する必要があります。ダウンロードしてもそのままでは動かないので、ビルド済みのアプリは配布していません。上の手順でビルドしてから、次の設定をします。
 
 1. [Google Cloud Console](https://console.cloud.google.com/) でプロジェクトを作成し、Google Calendar API を有効にする
 2. OAuth 同意画面を設定し、自分の Google アカウントをテストユーザーに追加する
@@ -252,10 +257,11 @@ Google の OAuth 審査を受けていないため、自分で Google Cloud の 
 
 先に同じ版の画面を起動して、場所の登録と、予定への警告条件の設定を済ませておきます。Google カレンダー版では、Google アカウントへのログインも必要です。
 
-バッチの `WeatherSchedule.Batch.exe` は、次のフォルダにできます。
+バッチの `WeatherSchedule.Batch.exe` は、次のフォルダにあります。
 
 - Google カレンダー版: `GoogleCalendar\Batch.GoogleCalendar\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
-- ローカル版: `Local\Batch.Local\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
+- ローカル版(ダウンロードしたもの): `WeatherSchedule.Local\Batch\`
+- ローカル版(ビルドしたもの): `Local\Batch.Local\bin\Debug\net11.0-windows10.0.19041.0\win-x64\`
 
 照合する期間の開始日と最終日を `yyyy-MM-dd` で指定します。最終日も期間に含みます。
 

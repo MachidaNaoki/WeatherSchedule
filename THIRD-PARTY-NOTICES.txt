@@ -6,9 +6,17 @@ WeatherSchedule 自体のライセンスは、LICENSE を見てください。
 ビルドするときに NuGet から取得されます。ビルドしたものを配布する場合は、それぞれのライセンスに
 従ってください。
 
+GitHub Releases で配布しているローカル版には、各パッケージに付属するライセンス文書と第三者の表記を、
+licenses フォルダに入れています。Google.Apis・Newtonsoft.Json・System.Management は、
+Google カレンダー版だけが使うため、配布物には含まれません。
+
 
 ■ MIT License (本文は下の [1])
 
+- .NET Runtime / Windows Desktop Runtime (配布しているローカル版にだけ含まれます。一部のファイルは、
+  下の「Microsoft のライセンス条項」に従います)
+  https://github.com/dotnet/runtime / https://github.com/dotnet/wpf
+  Copyright (c) .NET Foundation and Contributors
 - Entity Framework Core / Microsoft.Data.Sqlite
   https://github.com/dotnet/efcore
   Copyright (c) .NET Foundation and Contributors
@@ -54,15 +62,22 @@ WeatherSchedule 自体のライセンスは、LICENSE を見てください。
 - SQLite
   https://sqlite.org/copyright.html
 
-■ Microsoft のライセンス条項 (警告通知バッチの出力にだけ含まれます)
+■ Microsoft のライセンス条項
 
 - Windows App SDK (Microsoft.WindowsAppSDK.*) / Windows ML (Microsoft.Windows.AI.MachineLearning)
+  (警告通知バッチの出力にだけ含まれます)
   https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2/License
-- Windows SDK (Microsoft.Windows.SDK.NET.dll)
+- Windows SDK (警告通知バッチの Microsoft.Windows.SDK.NET.dll と、配布しているローカル版の
+  画面の D3DCompiler_47_cor3.dll)
   https://aka.ms/WinSDKLicenseURL
+- .NET Library (配布しているローカル版の coreclr.dll / Microsoft.DiaSymReader.Native.amd64.dll /
+  PresentationNative_cor3.dll / vcruntime140_cor3.dll / wpfgfx_cor3.dll)
+  https://dotnet.microsoft.com/dotnet_library_license.htm
 
-これらは、オープンソースのライセンスではありません。バッチをビルドしたものを配布する場合は、
-各パッケージに付属するライセンス条項と、第三者の表記(NOTICE.txt など)を確認してください。
+これらは、オープンソースのライセンスではなく、WeatherSchedule の MIT License も適用されません。
+配布しているローカル版を使用・再配布する場合は、上記の Microsoft のライセンス条項に同意したものとします。
+自分でビルドしたものを配布する場合は、各パッケージに付属するライセンス条項と、第三者の表記
+(NOTICE.txt など)を確認してください。
 
 
 ソフトウェアのほかに、実行中に次のデータを取得して使います。
