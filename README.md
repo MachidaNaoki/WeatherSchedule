@@ -225,6 +225,8 @@ dotnet test WeatherSchedule.slnx
 1. [Releases](https://github.com/MachidaNaoki/WeatherSchedule/releases) から `WeatherSchedule.Local-v<バージョン>-win-x64.zip` をダウンロードして展開する
 2. `WeatherSchedule.Local\Desktop\` にある `WeatherSchedule.exe` を起動する
 
+予定と場所の登録、警告条件の設定、警告通知の受け取りまでの詳しい手順は、[ローカル版の使い方](docs/usage-local.md)を見てください。
+
 exe にはコード署名をしていないため、初回の起動時に「Windows によって PC が保護されました」と表示されることがあります。その場合は、上の Releases からダウンロードしたものであることを確かめてから、「詳細情報」→「実行」を選びます。
 
 同梱している .NET と Windows App SDK などには、Microsoft のライセンス条項が適用される部品があります。ダウンロードして使う場合は、[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) に書かれた条項に同意したものとします。
@@ -292,7 +294,7 @@ Google アカウントが必要です。また、Google の OAuth 審査を受�
 | 2 | 引数に誤りがある |
 | 3 | Google アカウントにログインしていない(Google カレンダー版だけ) |
 
-バッチ自身は定期実行の機能を持ちません。毎日実行するには、次のようなスクリプトを `.ps1` ファイルに保存し、Windows のタスク スケジューラに登録します。今日から 7 日間を照合し、バッチの終了コードをそのまま返す例です。
+バッチ自身は定期実行の機能を持たないので、実行するタイミングと期間は自由に決められます。手動で実行しても、タスク スケジューラやほかのツールから呼び出しても構いません。例えば毎日実行するなら、次のようなスクリプトを `.ps1` ファイルに保存し、Windows のタスク スケジューラに登録します。今日から 7 日間を照合し、バッチの終了コードをそのまま返す例です。
 
 ```powershell
 $start = (Get-Date).ToString('yyyy-MM-dd')
