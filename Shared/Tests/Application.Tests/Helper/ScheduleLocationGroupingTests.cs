@@ -118,7 +118,7 @@ public class ScheduleLocationGroupingTests
     }
 
     [Fact]
-    public void 登録済みの場所の予定は警告条件に合致する天気があればHasWeatherWarningがtrueになる()
+    public void 登録済みの場所の予定は警告条件に合致する天気があればWarningReasonが入る()
     {
         var tokyo = new LocationName("東京");
         var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
@@ -134,11 +134,11 @@ public class ScheduleLocationGroupingTests
         var result = ScheduleLocationGrouping.Group(CreateSchedules(registered: located), weathersByLocation);
 
         var group = Assert.Single(result.RegisteredLocationGroups);
-        Assert.True(Assert.Single(group.Schedules).HasWeatherWarning);
+        Assert.NotNull(Assert.Single(group.Schedules).WarningReason);
     }
 
     [Fact]
-    public void 場所の無い予定は天気が無いためHasWeatherWarningが常にfalseになる()
+    public void 場所の無い予定は天気が無いためWarningReasonが常にnullになる()
     {
         var warningConditions = new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
         {
@@ -150,6 +150,6 @@ public class ScheduleLocationGroupingTests
             CreateSchedules(noLocationSchedules),
             new Dictionary<LocationName, IReadOnlyDictionary<DateOnly, WeatherCondition>>());
 
-        Assert.False(Assert.Single(result.UnregisteredLocationGroups[0].Schedules).HasWeatherWarning);
+        Assert.Null(Assert.Single(result.UnregisteredLocationGroups[0].Schedules).WarningReason);
     }
 }
