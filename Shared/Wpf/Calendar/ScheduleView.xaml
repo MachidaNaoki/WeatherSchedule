@@ -14,6 +14,7 @@
                     <DataTrigger Binding="{Binding HasWeatherWarning}" Value="True">
                         <Setter Property="Background" Value="MistyRose"/>
                         <Setter Property="BorderBrush" Value="Crimson"/>
+                        <Setter Property="ToolTip" Value="{Binding WarningTooltip}"/>
                     </DataTrigger>
                 </Style.Triggers>
             </Style>

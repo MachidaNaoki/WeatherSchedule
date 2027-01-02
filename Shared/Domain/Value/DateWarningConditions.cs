@@ -26,7 +26,4 @@ public sealed record DateWarningConditions
             .ToDictionary(pair => pair.Key, pair => weathersByDate[pair.Key.Value]);
         return triggered.Count > 0 ? new WeatherWarningReason(triggered) : null;
     }
-
-    public bool IsTriggered(IReadOnlyDictionary<DateOnly, WeatherCondition> weathersByDate)
-        => FindWarningReason(weathersByDate) is not null;
 }

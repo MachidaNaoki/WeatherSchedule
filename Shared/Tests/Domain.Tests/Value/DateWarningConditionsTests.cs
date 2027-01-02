@@ -46,48 +46,6 @@ public class DateWarningConditionsTests
     }
 
     [Fact]
-    public void 条件に合致する天気の日が1日もあればtrueを返す()
-    {
-        var dateWarningConditions = DateWarningConditions.Create(
-            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 10)), new DateOnly(2026, 12, 10), new ScheduleTimeRange(null, null)),
-            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
-            {
-                [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
-                [new DayOffset(0)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Snow }),
-            }));
-        var weathersByDate = new Dictionary<DateOnly, WeatherCondition>
-        {
-            [new DateOnly(2026, 12, 9)] = WeatherCondition.Clear,
-            [new DateOnly(2026, 12, 10)] = WeatherCondition.Snow,
-        };
-
-        var result = dateWarningConditions.IsTriggered(weathersByDate);
-
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void 条件に合致する天気の日が1日も無ければfalseを返す()
-    {
-        var dateWarningConditions = DateWarningConditions.Create(
-            new SchedulePeriod(new ScheduleStartDate(new DateOnly(2026, 12, 10)), new DateOnly(2026, 12, 10), new ScheduleTimeRange(null, null)),
-            new WeatherWarningConditions(new Dictionary<DayOffset, WarningConditionSet>
-            {
-                [new DayOffset(-1)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Rain }),
-                [new DayOffset(0)] = new WarningConditionSet(new HashSet<WeatherCondition> { WeatherCondition.Snow }),
-            }));
-        var weathersByDate = new Dictionary<DateOnly, WeatherCondition>
-        {
-            [new DateOnly(2026, 12, 9)] = WeatherCondition.Clear,
-            [new DateOnly(2026, 12, 10)] = WeatherCondition.Cloudy,
-        };
-
-        var result = dateWarningConditions.IsTriggered(weathersByDate);
-
-        Assert.False(result);
-    }
-
-    [Fact]
     public void FindWarningReasonは条件に合致した判定日とその日の天気だけを理由に持つ()
     {
         var dateWarningConditions = DateWarningConditions.Create(
